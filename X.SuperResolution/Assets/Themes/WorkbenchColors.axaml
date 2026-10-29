@@ -8,6 +8,7 @@
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F6F7F6" />
             <SolidColorBrush x:Key="TitleBarBrush" Color="#F6F7F6" />
+            <SolidColorBrush x:Key="SidebarBrush" Color="#EEF1EF" />
             <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="ElevatedSurfaceBrush" Color="#F1F4F2" />
             <SolidColorBrush x:Key="SubtleSurfaceBrush" Color="#EEF1EF" />
@@ -31,6 +32,10 @@
             <SolidColorBrush x:Key="TextTertiaryBrush" Color="#748077" />
             <SolidColorBrush x:Key="DangerBrush" Color="#A54450" />
             <SolidColorBrush x:Key="WarningBrush" Color="#90652F" />
+            <SolidColorBrush x:Key="ClearActionSurfaceBrush" Color="#FBF1DF" />
+            <SolidColorBrush x:Key="ClearActionHoverBrush" Color="#F5E5C8" />
+            <SolidColorBrush x:Key="ClearActionPressedBrush" Color="#EDD8B2" />
+            <SolidColorBrush x:Key="ClearActionBorderBrush" Color="#E4CBA1" />
             <SolidColorBrush x:Key="SuccessBrush" Color="#4F8769" />
 
             <SolidColorBrush x:Key="DangerSurfaceBrush" Color="#FBEDEF" />
@@ -38,8 +43,6 @@
             <SolidColorBrush x:Key="DangerBorderBrush" Color="#E9BFC5" />
             <SolidColorBrush x:Key="DangerBorderHoverBrush" Color="#DDB1BC" />
             <SolidColorBrush x:Key="DangerBorderPressedBrush" Color="#CF98A6" />
-            <SolidColorBrush x:Key="WindowCloseHoverBrush" Color="#BA5962" />
-            <SolidColorBrush x:Key="WindowClosePressedBrush" Color="#A54450" />
             <SolidColorBrush x:Key="OnDangerBrush" Color="#FFFFFF" />
 
             <SolidColorBrush x:Key="PrimaryTintBrush" Color="#18367C60" />
@@ -48,11 +51,6 @@
             <SolidColorBrush x:Key="SuccessTintBrush" Color="#124F8769" />
             <SolidColorBrush x:Key="AccentBorderBrush" Color="#40367C60" />
 
-            <SolidColorBrush x:Key="ThemeToggleTrackBrush" Color="#E6ECE8" />
-            <SolidColorBrush x:Key="ThemeToggleTrackHoverBrush" Color="#DCE5DF" />
-            <SolidColorBrush x:Key="ThemeToggleThumbBrush" Color="#FFFFFF" />
-            <SolidColorBrush x:Key="ThemeToggleActiveIconBrush" Color="#2D674E" />
-            <SolidColorBrush x:Key="ThemeToggleInactiveIconBrush" Color="#79847D" />
 
             <SolidColorBrush x:Key="FieldSurfaceBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="IllustrationRearBrush" Color="#EAF3EE" />
@@ -76,6 +74,7 @@
         <ResourceDictionary x:Key="Dark">
             <SolidColorBrush x:Key="AppBackgroundBrush" Color="#202020" />
             <SolidColorBrush x:Key="TitleBarBrush" Color="#202020" />
+            <SolidColorBrush x:Key="SidebarBrush" Color="#1B1B1B" />
             <SolidColorBrush x:Key="SurfaceBrush" Color="#292929" />
             <SolidColorBrush x:Key="ElevatedSurfaceBrush" Color="#323232" />
             <SolidColorBrush x:Key="SubtleSurfaceBrush" Color="#262626" />
@@ -99,6 +98,10 @@
             <SolidColorBrush x:Key="TextTertiaryBrush" Color="#9EA5A1" />
             <SolidColorBrush x:Key="DangerBrush" Color="#F0A8AC" />
             <SolidColorBrush x:Key="WarningBrush" Color="#DAB582" />
+            <SolidColorBrush x:Key="ClearActionSurfaceBrush" Color="#3E3528" />
+            <SolidColorBrush x:Key="ClearActionHoverBrush" Color="#4C402E" />
+            <SolidColorBrush x:Key="ClearActionPressedBrush" Color="#584A34" />
+            <SolidColorBrush x:Key="ClearActionBorderBrush" Color="#715C3C" />
             <SolidColorBrush x:Key="SuccessBrush" Color="#86C5A5" />
 
             <SolidColorBrush x:Key="DangerSurfaceBrush" Color="#412D31" />
@@ -106,8 +109,6 @@
             <SolidColorBrush x:Key="DangerBorderBrush" Color="#80535A" />
             <SolidColorBrush x:Key="DangerBorderHoverBrush" Color="#8D6771" />
             <SolidColorBrush x:Key="DangerBorderPressedBrush" Color="#A5808B" />
-            <SolidColorBrush x:Key="WindowCloseHoverBrush" Color="#B95965" />
-            <SolidColorBrush x:Key="WindowClosePressedBrush" Color="#9E4551" />
             <SolidColorBrush x:Key="OnDangerBrush" Color="#FFFFFF" />
 
             <SolidColorBrush x:Key="PrimaryTintBrush" Color="#2065B18D" />
@@ -116,11 +117,6 @@
             <SolidColorBrush x:Key="SuccessTintBrush" Color="#1886C5A5" />
             <SolidColorBrush x:Key="AccentBorderBrush" Color="#4565B18D" />
 
-            <SolidColorBrush x:Key="ThemeToggleTrackBrush" Color="#323232" />
-            <SolidColorBrush x:Key="ThemeToggleTrackHoverBrush" Color="#3C3C3C" />
-            <SolidColorBrush x:Key="ThemeToggleThumbBrush" Color="#626262" />
-            <SolidColorBrush x:Key="ThemeToggleActiveIconBrush" Color="#F2F3F2" />
-            <SolidColorBrush x:Key="ThemeToggleInactiveIconBrush" Color="#9EA5A1" />
             <SolidColorBrush x:Key="FieldSurfaceBrush" Color="#323232" />
             <SolidColorBrush x:Key="IllustrationRearBrush" Color="#353B37" />
             <SolidColorBrush x:Key="IllustrationMiddleBrush" Color="#46564C" />

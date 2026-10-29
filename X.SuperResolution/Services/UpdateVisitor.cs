@@ -15,7 +15,6 @@ public class UpdateVisitor : IVisitor
     {
         foreach (var item in computer.Hardware)
         {
-            item.Update();
             item.Accept(this);
         }
     }
@@ -26,7 +25,6 @@ public class UpdateVisitor : IVisitor
         hardware.Update();
         foreach (var item in hardware.SubHardware)
         {
-            item.Update();
             item.Accept(this);
         }
     }

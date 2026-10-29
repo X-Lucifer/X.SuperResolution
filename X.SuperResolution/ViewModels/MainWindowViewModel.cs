@@ -26,7 +26,11 @@ public partial class MainWindowViewModel : ViewModelBase
     private NcnnImageProcessor _processor;
     private NcnnImageProcessingTask _current_native_task;
     private readonly StringBuilder _log_builder = new();
+    private bool _log_refresh_pending;
+    private readonly Lock _progress_lock = new();
     private long _last_progress_tick;
+    private object _last_progress_sender;
+    private NcnnTaskState? _last_received_native_state;
     private NcnnTaskState? _last_native_state;
     private readonly SettingsService _settingsService;
     private readonly DispatcherTimer _processing_timer;
@@ -46,7 +50,7 @@ public partial class MainWindowViewModel : ViewModelBase
         public string ThreadCount { get; init; }
         public string TileSize { get; init; }
         public string OutputFormat { get; init; }
-        public string OutputDirectory { get; init; }
+        public string OutputDirectory { get; set; }
         public string GpuId { get; init; }
         public int TtaMode { get; init; }
     }
@@ -347,41 +351,57 @@ public partial class MainWindowViewModel : ViewModelBase
                 return;
             }
 
-            const long maxFileSize = 50L * 1024 * 1024;
-            var added_count = 0;
-
-            foreach (var item in files)
+            // Storage-provider objects are read on the UI thread; disk metadata can
+            // be slow (particularly on network drives), so inspect it in the worker.
+            var selected_files = files.Select(item => (
+                Name: item.Name,
+                Path: item.Path.IsFile ? item.Path.LocalPath : item.Path.AbsolutePath)).ToArray();
+            var imported = await Task.Run(() =>
             {
-                var path = item.Path.IsFile ? item.Path.LocalPath : item.Path.AbsolutePath;
-                var file_info = new FileInfo(path);
-                if (file_info.Length > maxFileSize)
+                const long maxFileSize = 50L * 1024 * 1024;
+                var tasks = new List<TaskItem>(selected_files.Length);
+                var messages = new List<string>();
+                foreach (var item in selected_files)
                 {
-                    AppendLog($"[提示] 跳过超过 50MB 的文件: {item.Name}");
-                    continue;
+                    token.ThrowIfCancellationRequested();
+                    try
+                    {
+                        var file_size = new FileInfo(item.Path).Length;
+                        if (file_size > maxFileSize)
+                        {
+                            messages.Add($"[提示] 跳过超过 50MB 的文件: {item.Name}");
+                            continue;
+                        }
+
+                        tasks.Add(new TaskItem
+                        {
+                            Oid = Guid.NewGuid().ToString("D"),
+                            Name = item.Name,
+                            Path = item.Path,
+                            FileSize = file_size
+                        });
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        messages.Add($"[错误] 无法读取文件: {item.Name} ({ex.Message})");
+                    }
                 }
 
-                var task_item = new TaskItem
-                {
-                    Oid = Guid.NewGuid().ToString("D"),
-                    Name = item.Name,
-                    Path = path,
-                    FileSize = file_info.Length
-                };
-                TaskList.Add(task_item);
-                added_count++;
+                return (Tasks: tasks, Messages: messages);
+            }, token);
+
+            foreach (var message in imported.Messages)
+            {
+                AppendLog(message);
             }
 
-            // 按文件大小升序排列，小文件优先
-            var sorted = TaskList.OrderBy(t => t.FileSize).ToList();
-            TaskList.Clear();
-            foreach (var t in sorted)
+            if (imported.Tasks.Count > 0)
             {
-                TaskList.Add(t);
-            }
-
-            if (added_count > 0)
-            {
-                AppendLog($"已添加 {added_count} 个文件");
+                // Publish once instead of Add/Clear/Add notifications for every row.
+                // OrderBy is stable and preserves the existing task objects/states.
+                TaskList = new ObservableCollection<TaskItem>(
+                    TaskList.Concat(imported.Tasks).OrderBy(task => task.FileSize));
+                AppendLog($"已添加 {imported.Tasks.Count} 个文件");
             }
 
             NotifyTaskControlStateChanged();
@@ -422,6 +442,45 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             AppendLog($"[错误] 选择输出目录失败: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// 在系统文件管理器中打开当前输出目录。
+    /// </summary>
+    [RelayCommand]
+    private Task OpenOutputDirectory()
+    {
+        var desktop = Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+        return OpenOutputDirectoryAsync(desktop?.MainWindow?.Launcher);
+    }
+
+    private async Task OpenOutputDirectoryAsync(ILauncher launcher)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(OutputDirectory))
+            {
+                AppendLog("[错误] 无法打开输出目录：目录不能为空");
+                return;
+            }
+
+            var path = Path.GetFullPath(OutputDirectory);
+            if (launcher == null)
+            {
+                AppendLog("[错误] 无法打开输出目录：系统文件管理器服务不可用");
+                return;
+            }
+
+            var directory = await Task.Run(() => Directory.CreateDirectory(path));
+            if (!await launcher.LaunchDirectoryInfoAsync(directory))
+            {
+                AppendLog($"[错误] 系统未能打开输出目录: {path}");
+            }
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"[错误] 打开输出目录失败: {ex.Message}");
         }
     }
 
@@ -483,11 +542,16 @@ public partial class MainWindowViewModel : ViewModelBase
         NotifyTaskControlStateChanged();
 
         AppendLog("----- 开始处理 -----");
+        var completed_count = 0;
 
         try
         {
-            EnsureProcessor();
-            AppendLog($"引擎已初始化: lucifer_ncnn_vulkan: {NcnnImageProcessor.GetVersion()}");
+            var version = await Task.Run(() =>
+            {
+                EnsureProcessor();
+                return NcnnImageProcessor.GetVersion();
+            }, _current_task_cts.Token);
+            AppendLog($"引擎已初始化: lucifer_ncnn_vulkan: {version}");
 
             foreach (var task in pending_tasks.Where(task => TaskList.Contains(task)))
             {
@@ -511,6 +575,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
                     if (result == Completed)
                     {
+                        completed_count++;
                         task.Progress = 100;
                         task.Status = "完成";
                         AppendLog($"完成: {task.Name}");
@@ -548,6 +613,10 @@ public partial class MainWindowViewModel : ViewModelBase
                 }
             }
         }
+        catch (OperationCanceledException) when (_current_task_cts.IsCancellationRequested)
+        {
+            AppendLog(_stop_requested ? "已停止当前队列" : "已取消当前队列");
+        }
         catch (Exception ex)
         {
             AppendLog($"[错误] {ex.Message}");
@@ -567,6 +636,12 @@ public partial class MainWindowViewModel : ViewModelBase
             StopBatchTiming(DateTime.Now);
             IsProcessing = false;
             NotifyTaskControlStateChanged();
+            var completion = completed_count == pending_tasks.Count
+                ? $"本批次已全部完成（{completed_count} 张）"
+                : completed_count > 0
+                    ? $"本批次部分完成（{completed_count}/{pending_tasks.Count} 张）"
+                    : "本批次未完成任何图片";
+            AppendLog($"{completion}，输出目录: {settings.OutputDirectory}");
             AppendLog("----- 处理结束 -----");
         }
     }
@@ -655,29 +730,33 @@ public partial class MainWindowViewModel : ViewModelBase
         ProcessingSettings settings,
         CancellationToken cancellation_token)
     {
-        var input_path = task.Path;
-        var output_dir = settings.OutputDirectory;
-        Directory.CreateDirectory(output_dir);
-
-        var file_name = Path.GetFileNameWithoutExtension(input_path);
-        var extension = settings.OutputFormat;
-        var output_path = Path.Combine(output_dir, $"{file_name}_out.{extension}");
-
-        // 如果输出文件已存在则先删除
-        if (File.Exists(output_path))
+        var native_task = await Task.Run(() =>
         {
-            File.Delete(output_path);
-        }
+            cancellation_token.ThrowIfCancellationRequested();
+            var input_path = task.Path;
+            var output_dir = settings.OutputDirectory;
+            Directory.CreateDirectory(output_dir);
 
-        var config = CreateNativeTaskConfig(input_path, output_path, settings);
-        var native_task = EnsureProcessor().CreateTask(config);
+            var file_name = Path.GetFileNameWithoutExtension(input_path);
+            var extension = settings.OutputFormat;
+            var output_path = Path.Combine(output_dir, $"{file_name}_out.{extension}");
+
+            // 如果输出文件已存在则先删除
+            if (File.Exists(output_path))
+            {
+                File.Delete(output_path);
+            }
+
+            var config = CreateNativeTaskConfig(input_path, output_path, settings);
+            return EnsureProcessor().CreateTask(config);
+        }, cancellation_token);
 
         try
         {
             _current_native_task = native_task;
             native_task.ProgressChanged += OnNativeProgress;
             NotifyTaskControlStateChanged();
-            return await native_task.StartAndWaitAsync(cancellation_token);
+            return await Task.Run(() => native_task.StartAndWaitAsync(cancellation_token), cancellation_token);
         }
         finally
         {
@@ -740,6 +819,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
+            // Resolve once: both processing and the final log use the same full
+            // path even if the user changes OutputDirectory during this batch.
+            settings.OutputDirectory = Path.GetFullPath(settings.OutputDirectory);
             Directory.CreateDirectory(settings.OutputDirectory);
         }
         catch (Exception ex)
@@ -850,18 +932,26 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void OnNativeProgress(object sender, NcnnProgressChangedEventArgs e)
     {
-        var now = Environment.TickCount64;
-        var state_changed = _last_native_state != e.State;
-        if (!state_changed && e.State is not (Completed or Cancelled or Failed) && now - Interlocked.Read(ref _last_progress_tick) < 50)
+        lock (_progress_lock)
         {
-            return;
+            var now = Environment.TickCount64;
+            var state_changed = !ReferenceEquals(_last_progress_sender, sender) || _last_received_native_state != e.State;
+            if (!state_changed && e.State is not (Completed or Cancelled or Failed) && now - _last_progress_tick < 50)
+            {
+                return;
+            }
+
+            _last_progress_sender = sender;
+            _last_received_native_state = e.State;
+            _last_progress_tick = now;
         }
 
-        Interlocked.Exchange(ref _last_progress_tick, now);
         Dispatcher.UIThread.Post(() =>
         {
             var current_task = _current_processing_task;
-            if (current_task == null)
+            // A callback already queued when the native task finished must never
+            // update the next image in the batch.
+            if (current_task == null || !ReferenceEquals(sender, _current_native_task))
             {
                 return;
             }
@@ -986,7 +1076,17 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         var timestamp = DateTime.Now.ToString("HH:mm:ss");
         _log_builder.Append('[').Append(timestamp).Append("] ").Append(text).AppendLine();
-        LogText = _log_builder.ToString();
+        if (_log_refresh_pending)
+        {
+            return;
+        }
+
+        _log_refresh_pending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _log_refresh_pending = false;
+            LogText = _log_builder.ToString();
+        }, DispatcherPriority.Background);
     }
 
     private static async Task<IReadOnlyCollection<IStorageFile>> OpenFilePickerAsync()

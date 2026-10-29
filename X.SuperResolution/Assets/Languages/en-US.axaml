@@ -1,4 +1,4 @@
-﻿<ResourceDictionary xmlns="https://github.com/avaloniaui"
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:system="clr-namespace:System;assembly=mscorlib">
     <system:String x:Key="EngineName">Engine</system:String>
@@ -52,12 +52,15 @@
     <system:String x:Key="Minimize">Minimize</system:String>
     <system:String x:Key="Maximize">Maximize or restore</system:String>
     <system:String x:Key="Language">Interface language</system:String>
+    <system:String x:Key="SwitchToChineseLanguage">Switch to Chinese</system:String>
+    <system:String x:Key="SwitchToEnglishLanguage">Switch to English</system:String>
     <system:String x:Key="ThemeToggleLabel">Switch between light and dark theme</system:String>
     <system:String x:Key="EnhanceTab">Enhance</system:String>
     <system:String x:Key="ActivityTab">Activity</system:String>
     <system:String x:Key="StudioTitle">Bring every image into focus</system:String>
     <system:String x:Key="StudioDescription">Upscale, denoise and restore natural detail in batches</system:String>
-    <system:String x:Key="EmptyTitle">Start with an image</system:String>
+    <system:String x:Key="EmptyTitle">Bring every image into focus</system:String>
+    <system:String x:Key="OpenOutputDirectory">Open output folder</system:String>
     <system:String x:Key="EmptyDescription">Choose local images, then fine-tune the recipe and output on the right</system:String>
     <system:String x:Key="SupportedFiles">PNG, JPG, JPEG, WEBP · Up to 50 MB each</system:String>
     <system:String x:Key="CurrentPlan">Current recipe</system:String>
@@ -67,4 +70,8 @@
     <system:String x:Key="DeviceDetails">View device details</system:String>
     <system:String x:Key="ReadyHint">Review the images and recipe, then start enhancing</system:String>
     <system:String x:Key="RecipeHint">Tune the engine, image quality and output</system:String>
+    <system:String x:Key="ImageWorkspace">Enhance images</system:String>
+    <system:String x:Key="ImageWorkspaceNav">Images</system:String>
+    <system:String x:Key="SwitchToLightTheme">Switch to light theme</system:String>
+    <system:String x:Key="SwitchToDarkTheme">Switch to dark theme</system:String>
 </ResourceDictionary>

@@ -4,257 +4,154 @@
              xmlns:model="using:X.SuperResolution.Model"
              x:Class="X.SuperResolution.Controls.TaskWorkspace"
              x:DataType="vm:MainWindowViewModel">
-    <Border Classes="Card" ClipToBounds="True">
+    <UserControl.Styles>
+        <Style Selector="ListBox.TaskQueue">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="ListBox.TaskQueue ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalContentAlignment="Stretch" />
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.TaskQueue ListBoxItem:focus-visible Border.TaskItem">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <Border Classes="Card">
         <Grid RowDefinitions="Auto,*,Auto">
-            <Border Grid.Row="0"
-                    Padding="24,20"
-                    CornerRadius="13,13,0,0"
-                    Background="{DynamicResource SurfaceBrush}"
+            <Border Grid.Row="0" Padding="20"
                     BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="0,0,0,1">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="18">
-                    <StackPanel Spacing="5">
-                        <StackPanel Orientation="Horizontal" Spacing="9">
-                            <TextBlock Classes="Eyebrow"
-                                       Text="{DynamicResource WorkspaceQueue}"
-                                       VerticalAlignment="Center" />
-                            <Border Padding="8,3"
-                                    CornerRadius="6"
-                                    Background="{DynamicResource ElevatedSurfaceBrush}"
-                                    BorderThickness="0">
-                                <StackPanel Orientation="Horizontal" Spacing="5">
-                                    <TextBlock Text="{Binding TaskList.Count}"
-                                               Classes="Data"
-                                               FontSize="9"
-                                               FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AccentTextBrush}" />
-                                    <TextBlock Text="IMG"
-                                               Classes="Data Tertiary"
-                                               FontSize="8" />
-                                </StackPanel>
+                <Grid RowDefinitions="Auto,Auto" RowSpacing="12">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="SectionTitle" Text="{DynamicResource ImageWorkspace}" />
+                        <TextBlock Classes="Muted" FontSize="12"
+                                   Text="{DynamicResource StudioDescription}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource FileList}" FontSize="12" VerticalAlignment="Center" />
+                            <Border Padding="7,3" MinWidth="28" CornerRadius="5"
+                                    Background="{DynamicResource ElevatedSurfaceBrush}">
+                                <TextBlock Text="{Binding TaskList.Count}" Classes="Data Muted"
+                                           FontSize="10" HorizontalAlignment="Center" />
                             </Border>
                         </StackPanel>
-                        <TextBlock Classes="PageTitle" Text="{DynamicResource StudioTitle}" TextWrapping="Wrap" />
-                        <TextBlock Classes="Muted"
-                                   FontSize="12"
-                                   Text="{DynamicResource StudioDescription}" />
-                    </StackPanel>
-
-                    <Button Grid.Column="1"
-                            Classes="SecondaryAction HeaderAction"
-                            Command="{Binding SelectFileCommand}"
-                            AutomationProperties.Name="{DynamicResource OpenFile}"
-                            VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="＋"
-                                       FontSize="17"
-                                       VerticalAlignment="Center" />
-                            <TextBlock Text="{DynamicResource OpenFile}"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
+                        <Button Grid.Column="1" Classes="SecondaryAction HeaderAction"
+                                Command="{Binding SelectFileCommand}"
+                                AutomationProperties.Name="{DynamicResource OpenFile}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="＋" FontSize="16" VerticalAlignment="Center" />
+                                <TextBlock Text="{DynamicResource OpenFile}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
                 </Grid>
             </Border>
 
             <Grid Grid.Row="1">
-                <StackPanel HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Spacing="13"
-                            IsVisible="{Binding IsQueueEmpty}">
-                    <Grid Width="126" Height="100" IsHitTestVisible="False">
-                        <Border Width="70" Height="70"
-                                Margin="0,0,38,18"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Bottom"
-                                CornerRadius="12"
-                                Background="{DynamicResource IllustrationRearBrush}"
-                                RenderTransform="rotate(-12deg)"
-                                BorderThickness="0" />
-                        <Border Width="76" Height="76"
-                                Margin="25,0,0,14"
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Bottom"
-                                CornerRadius="12"
-                                Background="{DynamicResource IllustrationMiddleBrush}"
-                                RenderTransform="rotate(9deg)"
-                                BorderThickness="0" />
-                        <Border Width="74" Height="74"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Top"
-                                CornerRadius="12"
-                                Background="{DynamicResource IllustrationFrontBrush}"
-                                BorderBrush="{DynamicResource AccentBorderBrush}"
-                                BorderThickness="1"
-                                BoxShadow="{DynamicResource ControlShadow}">
-                            <Grid>
-                                <Path Data="M 20,47 L 33,34 L 42,43 L 49,36 L 56,47"
-                                      Stroke="{DynamicResource AccentBrush}"
-                                      StrokeThickness="1.5"
-                                      StrokeLineCap="Round" />
-                                <Ellipse Width="7" Height="7"
-                                         Margin="0,0,24,26"
-                                         HorizontalAlignment="Right"
-                                         VerticalAlignment="Bottom"
-                                         Fill="{DynamicResource AccentBrush}" />
-                            </Grid>
-                        </Border>
-                    </Grid>
-
-                    <StackPanel Spacing="6" HorizontalAlignment="Center">
-                        <TextBlock Text="{DynamicResource EmptyTitle}"
-                                   FontSize="19"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Center" />
-                        <TextBlock Text="{DynamicResource EmptyDescription}"
-                                   Classes="Muted"
-                                   FontSize="12"
-                                   MaxWidth="430"
-                                   TextAlignment="Center"
-                                   TextWrapping="Wrap"
-                                   HorizontalAlignment="Center" />
-                    </StackPanel>
-
-                    <Button Classes="PrimaryAction"
-                            MinWidth="142"
-                            Command="{Binding SelectFileCommand}"
-                            AutomationProperties.Name="{DynamicResource OpenFile}"
+                <StackPanel Margin="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Spacing="16" IsVisible="{Binding IsQueueEmpty}">
+                    <Border Width="68" Height="68" CornerRadius="16"
+                            Background="{DynamicResource SelectionSurfaceBrush}"
                             HorizontalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="＋" FontSize="16" />
-                            <TextBlock Text="{DynamicResource OpenFile}" />
-                        </StackPanel>
-                    </Button>
-                    <TextBlock Text="{DynamicResource SupportedFiles}"
-                               Classes="Tertiary"
-                               FontSize="10"
-                               HorizontalAlignment="Center" />
+                        <Path Width="30" Height="30" Stretch="Uniform"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Data="M 3,3 L 25,3 L 25,25 L 3,25 Z M 3,20 L 10,13 L 16,19 L 20,15 L 25,20 M 19,8 A 2,2 0 1 0 19,12 A 2,2 0 1 0 19,8"
+                              Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5"
+                              StrokeLineCap="Round" StrokeJoin="Round" />
+                    </Border>
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="{DynamicResource EmptyTitle}" FontSize="18" FontWeight="SemiBold"
+                                   TextAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock Text="{DynamicResource EmptyDescription}" Classes="Muted" FontSize="12"
+                                   MaxWidth="320" TextAlignment="Center" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Classes="PrimaryAction" MinWidth="142" Command="{Binding SelectFileCommand}"
+                            Content="{DynamicResource OpenFile}" AutomationProperties.Name="{DynamicResource OpenFile}"
+                            HorizontalAlignment="Center" />
                 </StackPanel>
 
-                <ScrollViewer Margin="18,16"
-                              IsVisible="{Binding HasTasks}"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalContentAlignment="Stretch">
-                    <ItemsControl ItemsSource="{Binding TaskList}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <VirtualizingStackPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="model:TaskItem">
-                                <Border Classes="TaskItem" Padding="14,12" Margin="0,0,0,9">
-                                    <Grid ColumnDefinitions="48,*,102,36" ColumnSpacing="13">
-                                        <Border Width="46" Height="46"
-                                                CornerRadius="8"
-                                                Background="{DynamicResource PrimaryTintBrush}"
-                                                BorderThickness="0"
-                                                VerticalAlignment="Center">
-                                            <TextBlock Text="IMG"
-                                                       Classes="Data"
-                                                       FontSize="9"
-                                                       FontWeight="Bold"
-                                                       Foreground="{DynamicResource AccentTextBrush}"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center" />
-                                        </Border>
-
-                                        <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Name}"
-                                                       FontSize="13"
-                                                       FontWeight="SemiBold"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       ToolTip.Tip="{Binding Name}" />
-                                            <TextBlock Text="{Binding Path}"
-                                                       Classes="Tertiary Data"
-                                                       FontSize="9"
-                                                       TextTrimming="PrefixCharacterEllipsis"
-                                                       ToolTip.Tip="{Binding Path}" />
-                                            <ProgressBar Classes="TaskProgress"
-                                                         Minimum="0"
-                                                         Maximum="100"
-                                                         Value="{Binding Progress}" />
-                                        </StackPanel>
-
-                                        <StackPanel Grid.Column="2"
-                                                    Spacing="3"
-                                                    HorizontalAlignment="Right"
-                                                    VerticalAlignment="Center">
-                                            <StackPanel Orientation="Horizontal"
-                                                        HorizontalAlignment="Right"
-                                                        Spacing="3">
-                                                <TextBlock Text="{Binding Progress}"
-                                                           Classes="Data"
-                                                           FontSize="12"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource AccentTextBrush}" />
-                                                <TextBlock Text="%"
-                                                           FontSize="10"
-                                                           Foreground="{DynamicResource TextTertiaryBrush}" />
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding Status}"
-                                                       FontSize="10"
-                                                       HorizontalAlignment="Right"
-                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
-                                            <TextBlock Text="{Binding ElapsedText}"
-                                                       Classes="Data Tertiary"
-                                                       FontSize="8"
-                                                       HorizontalAlignment="Right" />
-                                        </StackPanel>
-
-                                        <Button Grid.Column="3"
-                                                Classes="IconAction"
-                                                Content="×"
-                                                FontSize="16"
-                                                Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).RemoveTaskCommand}"
-                                                CommandParameter="{Binding}"
-                                                AutomationProperties.Name="{DynamicResource RemoveTask}"
-                                                ToolTip.Tip="{DynamicResource RemoveTask}"
-                                                VerticalAlignment="Center" />
+                <!-- The list owns its scroll viewport so only visible task rows are realized. -->
+                <ListBox Classes="TaskQueue" Margin="16" ItemsSource="{Binding TaskList}"
+                         IsVisible="{Binding HasTasks}"
+                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         AutomationProperties.Name="{DynamicResource FileList}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="model:TaskItem">
+                            <Border Classes="TaskItem" Padding="12" Margin="0,0,0,8">
+                                <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,36" RowSpacing="8"
+                                      ColumnSpacing="8">
+                                    <StackPanel Grid.Row="0" Spacing="4" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                        <TextBlock Text="{Binding Path}" Classes="Tertiary" FontSize="10"
+                                                   TextTrimming="PrefixCharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Classes="IconAction" Content="×" FontSize="16"
+                                            Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).RemoveTaskCommand}"
+                                            CommandParameter="{Binding}"
+                                            AutomationProperties.Name="{DynamicResource RemoveTask}"
+                                            ToolTip.Tip="{DynamicResource RemoveTask}" VerticalAlignment="Center" />
+                                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Classes="TaskProgress"
+                                                 Minimum="0" Maximum="100" Value="{Binding Progress}" />
+                                    <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto,Auto"
+                                          ColumnSpacing="12">
+                                        <TextBlock Text="{Binding Status}" Classes="Muted" FontSize="11"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding ElapsedText}" Classes="Data Tertiary"
+                                                   FontSize="10" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Progress, StringFormat='{}{0}%'}"
+                                                   Classes="Data" FontSize="10" MinWidth="36" TextAlignment="Right"
+                                                   Foreground="{DynamicResource AccentTextBrush}" />
                                     </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </Grid>
 
-            <Border Grid.Row="2"
-                    Padding="18,13"
-                    CornerRadius="0,0,13,13"
-                    Background="{DynamicResource SubtleSurfaceBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}"
+            <Border Grid.Row="2" Padding="16" BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="0,1,0,0">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <StackPanel Spacing="3" VerticalAlignment="Center">
-                        <TextBlock Text="{DynamicResource ReadyHint}"
-                                   FontSize="11"
-                                   TextWrapping="Wrap"
-                                   FontWeight="Medium" />
-                        <TextBlock Text="{DynamicResource SupportedFiles}"
-                                   Classes="Tertiary"
-                                   TextWrapping="Wrap"
-                                   FontSize="9" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                        <Button Classes="GhostAction ActionButton"
-                                MinWidth="86"
-                                Content="{DynamicResource ClearTask}"
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{DynamicResource SupportedFiles}" Classes="Tertiary" FontSize="10"
+                               TextWrapping="Wrap" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                        <Button Grid.Column="0" Classes="ClearAction ActionButton" Padding="8,10" FontSize="12"
+                                HorizontalAlignment="Stretch" Content="{DynamicResource ClearTask}"
                                 Command="{Binding ClearTaskCommand}" />
-                        <Button Classes="DangerAction ActionButton"
-                                MinWidth="86"
-                                Content="{DynamicResource StopTask}"
+                        <Button Grid.Column="1" Classes="DangerAction ActionButton" Padding="8,10" FontSize="12"
+                                HorizontalAlignment="Stretch" Content="{DynamicResource StopTask}"
                                 Command="{Binding CancelTaskCommand}" />
-                        <Button Classes="PrimaryAction ActionButton"
-                                MinWidth="132"
+                        <Button Grid.Column="2" Classes="PrimaryAction ActionButton" Padding="8,10" FontSize="12"
+                                HorizontalAlignment="Stretch"
                                 AutomationProperties.Name="{DynamicResource StartTask}"
                                 Command="{Binding StartTaskCommand}">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="✦" />
-                                <TextBlock Text="{DynamicResource StartTask}" />
+                            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                <PathIcon Width="12" Height="12" VerticalAlignment="Center"
+                                          Foreground="{Binding $parent[Button].Foreground}"
+                                          Data="M8,0 L10,6 L16,8 L10,10 L8,16 L6,10 L0,8 L6,6 Z" />
+                                <TextBlock Text="{DynamicResource StartTask}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                    </StackPanel>
-                </Grid>
+                    </Grid>
+                </StackPanel>
             </Border>
         </Grid>
     </Border>

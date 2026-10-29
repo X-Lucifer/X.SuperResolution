@@ -7,19 +7,19 @@
              x:Class="X.SuperResolution.Controls.ProcessingSettingsPanel"
              x:DataType="vm:MainWindowViewModel">
     <Grid RowDefinitions="Auto,*">
-        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="3,0,3,14">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,18">
             <StackPanel Spacing="4">
                 <TextBlock Classes="SectionTitle" Text="{DynamicResource ProcessingSettings}" />
                 <TextBlock Classes="Muted"
-                           FontSize="10"
-                           Text="{DynamicResource RecipeHint}" />
+                           FontSize="12"
+                           Text="{DynamicResource RecipeHint}" TextWrapping="Wrap" />
             </StackPanel>
         </Grid>
 
         <ScrollViewer Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Spacing="15" Margin="2,0,5,3">
+            <StackPanel Spacing="18" Margin="0,0,4,4">
                 <StackPanel Spacing="7">
                     <TextBlock Classes="Eyebrow" Text="{DynamicResource EngineName}" Margin="2,0" />
                     <Border Classes="SettingsGroup"
@@ -61,9 +61,9 @@
                     <Border Classes="SettingsGroup">
                         <StackPanel>
                             <Border Classes="SettingRow">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                     <TextBlock Text="{DynamicResource ModelPath}"
-                                               FontSize="11"
+                                               FontSize="12"
                                                VerticalAlignment="Center" />
                                     <ComboBox Grid.Column="1"
                                               Classes="InlineField"
@@ -78,9 +78,9 @@
                             <StackPanel IsVisible="{Binding HasModelNameOption}">
                                 <Border Classes="GroupDivider" />
                                 <Border Classes="SettingRow">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                         <TextBlock Text="{DynamicResource ModelName}"
-                                                   FontSize="11"
+                                                   FontSize="12"
                                                    VerticalAlignment="Center" />
                                         <ComboBox Grid.Column="1"
                                                   Classes="InlineField"
@@ -95,9 +95,9 @@
 
                             <Border Classes="GroupDivider" />
                             <Border Classes="SettingRow">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                     <TextBlock Text="{DynamicResource Scale}"
-                                               FontSize="11"
+                                               FontSize="12"
                                                VerticalAlignment="Center" />
                                     <ComboBox Grid.Column="1"
                                               Classes="InlineField"
@@ -111,9 +111,9 @@
 
                             <Border Classes="GroupDivider" />
                             <Border Classes="SettingRow">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                     <TextBlock Text="{DynamicResource NoiseLevel}"
-                                               FontSize="11"
+                                               FontSize="12"
                                                VerticalAlignment="Center" />
                                     <ComboBox Grid.Column="1"
                                               Classes="InlineField"
@@ -133,9 +133,9 @@
                     <Border Classes="SettingsGroup">
                         <StackPanel>
                             <Border Classes="SettingRow">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                     <TextBlock Text="{DynamicResource OutputFormat}"
-                                               FontSize="11"
+                                               FontSize="12"
                                                VerticalAlignment="Center" />
                                     <ComboBox Grid.Column="1"
                                               Classes="InlineField"
@@ -148,10 +148,22 @@
                             </Border>
                             <Border Classes="GroupDivider" />
                             <Border Classes="SettingRow">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                                    <TextBlock Text="{DynamicResource OutputDirectory}"
-                                               FontSize="11"
-                                               VerticalAlignment="Center" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <Button Classes="OutputDirectoryLink"
+                                            Command="{Binding OpenOutputDirectoryCommand}"
+                                            AutomationProperties.Name="{DynamicResource OpenOutputDirectory}"
+                                            ToolTip.Tip="{Binding OutputDirectory}"
+                                            HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <TextBlock Text="{DynamicResource OutputDirectory}" FontSize="12">
+                                            <TextBlock.TextDecorations>
+                                                <TextDecorationCollection>
+                                                    <TextDecoration Location="Underline" StrokeThickness="1"
+                                                                    StrokeThicknessUnit="Pixel" StrokeDashArray="2,2"
+                                                                    StrokeOffset="2" StrokeOffsetUnit="Pixel" />
+                                                </TextDecorationCollection>
+                                            </TextBlock.TextDecorations>
+                                        </TextBlock>
+                                    </Button>
                                     <Button Grid.Column="1"
                                             Classes="InlinePicker"
                                             Command="{Binding SelectOutputDirectoryCommand}"
@@ -160,9 +172,9 @@
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="7">
                                             <TextBlock Text="{Binding OutputDirectory}"
                                                        Classes="Data"
-                                                       FontSize="9"
+                                                       FontSize="11"
                                                        TextTrimming="PrefixCharacterEllipsis"
-                                                       MaxWidth="165"
+                                                       MaxWidth="120"
                                                        VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="1"
                                                        Text="↗"
@@ -183,18 +195,18 @@
                     <Expander.Header>
                         <StackPanel Spacing="2">
                             <TextBlock Text="{DynamicResource RuntimeAndOutput}"
-                                       FontSize="11"
+                                       FontSize="12"
                                        FontWeight="SemiBold" />
-                            <TextBlock Text="{DynamicResource AdvancedHint}"
+                            <TextBlock Text="{DynamicResource AdvancedHint}" TextWrapping="Wrap"
                                        Classes="Muted"
-                                       FontSize="9" />
+                                       FontSize="11" />
                         </StackPanel>
                     </Expander.Header>
                     <StackPanel>
                         <Border Classes="SettingRow">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                 <TextBlock Text="{DynamicResource GpuDevice}"
-                                           FontSize="11"
+                                           FontSize="12"
                                            VerticalAlignment="Center" />
                                 <ComboBox Grid.Column="1"
                                           Classes="InlineField"
@@ -208,9 +220,9 @@
                         </Border>
                         <Border Classes="GroupDivider" />
                         <Border Classes="SettingRow">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                 <TextBlock Text="{DynamicResource TileSize}"
-                                           FontSize="11"
+                                           FontSize="12"
                                            VerticalAlignment="Center" />
                                 <ComboBox Grid.Column="1"
                                           Classes="InlineField"
@@ -223,9 +235,9 @@
                         </Border>
                         <Border Classes="GroupDivider" />
                         <Border Classes="SettingRow">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                 <TextBlock Text="{DynamicResource ThreadCount}"
-                                           FontSize="11"
+                                           FontSize="12"
                                            VerticalAlignment="Center" />
                                 <ComboBox Grid.Column="1"
                                           Classes="InlineField"
@@ -238,12 +250,12 @@
                         </Border>
                         <Border Classes="GroupDivider" />
                         <Border Classes="SettingRow">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                 <StackPanel Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Text="{DynamicResource TTA_Mode}" FontSize="11" />
-                                    <TextBlock Text="{DynamicResource TtaHint}"
+                                    <TextBlock Text="{DynamicResource TTA_Mode}" FontSize="12" />
+                                    <TextBlock Text="{DynamicResource TtaHint}" TextWrapping="Wrap"
                                                Classes="Tertiary"
-                                               FontSize="9" />
+                                               FontSize="11" />
                                 </StackPanel>
                                 <ToggleSwitch Grid.Column="1"
                                               Classes="CompactSwitch"

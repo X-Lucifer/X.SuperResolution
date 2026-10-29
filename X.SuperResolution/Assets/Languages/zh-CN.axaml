@@ -1,4 +1,4 @@
-﻿<ResourceDictionary xmlns="https://github.com/avaloniaui"
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:system="clr-namespace:System;assembly=mscorlib">
     <system:String x:Key="EngineName">算法引擎</system:String>
@@ -52,12 +52,15 @@
     <system:String x:Key="Minimize">最小化</system:String>
     <system:String x:Key="Maximize">最大化或还原</system:String>
     <system:String x:Key="Language">界面语言</system:String>
+    <system:String x:Key="SwitchToChineseLanguage">切换为中文</system:String>
+    <system:String x:Key="SwitchToEnglishLanguage">切换为英文</system:String>
     <system:String x:Key="ThemeToggleLabel">切换主题</system:String>
     <system:String x:Key="EnhanceTab">增强设置</system:String>
     <system:String x:Key="ActivityTab">运行记录</system:String>
     <system:String x:Key="StudioTitle">让每一张图片都更清晰</system:String>
     <system:String x:Key="StudioDescription">批量放大、降噪并恢复自然细节</system:String>
-    <system:String x:Key="EmptyTitle">从一张图片开始</system:String>
+    <system:String x:Key="EmptyTitle">让每一张图片都更清晰</system:String>
+    <system:String x:Key="OpenOutputDirectory">打开输出目录</system:String>
     <system:String x:Key="EmptyDescription">选择本地图片后,可在右侧调整设置</system:String>
     <system:String x:Key="SupportedFiles">支持 PNG、JPG、JPEG、WEBP · 单张最大 50 MB</system:String>
     <system:String x:Key="CurrentPlan">当前方案</system:String>
@@ -67,4 +70,8 @@
     <system:String x:Key="DeviceDetails">查看设备详细信息</system:String>
     <system:String x:Key="ReadyHint">图片与方案确认后,即可开始增强</system:String>
     <system:String x:Key="RecipeHint">统一调整算法、画质与输出方式</system:String>
+    <system:String x:Key="ImageWorkspace">图片增强</system:String>
+    <system:String x:Key="ImageWorkspaceNav">图片增强</system:String>
+    <system:String x:Key="SwitchToLightTheme">切换到亮色主题</system:String>
+    <system:String x:Key="SwitchToDarkTheme">切换到暗色主题</system:String>
 </ResourceDictionary>

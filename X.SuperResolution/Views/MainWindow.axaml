@@ -7,158 +7,163 @@
         x:Name="RootWindow"
         Icon="/Assets/logo.ico"
         Title="{DynamicResource MainTitle}"
-        Width="1360"
-        Height="860"
-        MinWidth="1080"
-        MinHeight="720"
+        Width="1360" Height="860" MinWidth="1080" MinHeight="680"
         WindowStartupLocation="CenterScreen"
         WindowDecorations="None"
-        CanResize="True"
-        UseLayoutRounding="True"
+        Win32Properties.WindowCornerPreference="Round"
+        CanResize="True" UseLayoutRounding="True"
         Background="{DynamicResource AppBackgroundBrush}">
-    <Grid x:Name="WindowSurface" RowDefinitions="54,*,36"
-          Background="{DynamicResource AppBackgroundBrush}">
-        <Border Grid.Row="0"
-                Background="{DynamicResource TitleBarBrush}">
-            <Grid ColumnDefinitions="*,Auto">
-                <Grid Grid.Column="0"
-                      ColumnDefinitions="Auto,*"
-                      Background="Transparent"
-                      PointerPressed="TitleBar_OnPointerPressed">
-                    <Grid Width="54" Height="54">
-                        <Border Width="34" Height="34"
-                                CornerRadius="8"
-                                Background="{DynamicResource PrimaryBrush}"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center">
-                            <TextBlock Text="X²"
-                                       FontFamily="{DynamicResource DataFontFamily}"
-                                       FontSize="12"
-                                       FontWeight="Bold"
-                                       Foreground="{DynamicResource PrimaryContentBrush}"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                        </Border>
-                    </Grid>
-                    <StackPanel Grid.Column="1"
-                                Orientation="Horizontal"
-                                Spacing="10"
-                                VerticalAlignment="Center">
-                        <TextBlock Text="X.SuperResolution"
-                                   FontSize="14"
-                                   FontWeight="SemiBold" />
-                        <TextBlock Text="/"
-                                   Classes="Tertiary"
-                                   FontSize="11" />
-                        <TextBlock Text="{DynamicResource ProductTagline}"
-                                   Classes="Muted"
-                                   FontSize="11" />
+    <Border x:Name="WindowFrame" BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1" Background="{DynamicResource AppBackgroundBrush}">
+        <Grid x:Name="WindowSurface" RowDefinitions="52,*">
+            <Grid ColumnDefinitions="192,*,Auto">
+                <Border Background="{DynamicResource SidebarBrush}" Padding="20,0"
+                        PointerPressed="TitleBar_OnPointerPressed">
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Button Classes="traffic-light close" Click="CloseButton_OnClick"
+                                AutomationProperties.Name="{DynamicResource Exit}" ToolTip.Tip="{DynamicResource Exit}">
+                            <Grid Width="18" Height="18">
+                                <Ellipse Width="18" Height="18" Fill="#ED786D" />
+                                <PathIcon Width="8" Height="8" Foreground="#5D2D2B"
+                                          Data="M18.3 5.71L12 12l6.3 6.29-1.41 1.42-6.3-6.3-6.3 6.3-1.41-1.41L9.17 12 2.88 5.7l1.41-1.41 6.3 6.3 6.3-6.3z" />
+                            </Grid>
+                        </Button>
+                        <Button Classes="traffic-light minimize" Click="MinimizeButton_OnClick"
+                                AutomationProperties.Name="{DynamicResource Minimize}"
+                                ToolTip.Tip="{DynamicResource Minimize}">
+                            <Grid Width="18" Height="18">
+                                <Ellipse Width="18" Height="18" Fill="#E5BE64" />
+                                <PathIcon Width="8" Height="8" Foreground="#594819" Data="M19 13H5v-2h14v2z" />
+                            </Grid>
+                        </Button>
+                        <Button Classes="traffic-light maximize" Click="MaximizeButton_OnClick"
+                                AutomationProperties.Name="{DynamicResource Maximize}"
+                                ToolTip.Tip="{DynamicResource Maximize}">
+                            <Grid Width="18" Height="18">
+                                <Ellipse Width="18" Height="18" Fill="#82B28B" />
+                                <PathIcon x:Name="MaximizeIcon" Width="8" Height="8" Foreground="#31513A"
+                                          Data="M19 19H5V5h14v14zm-2-2V7H7v10h10z" />
+                                <PathIcon x:Name="RestoreIcon" Width="8" Height="8" Foreground="#31513A"
+                                          IsVisible="False"
+                                          Data="M7 3H21V17H17V21H3V7H7V3ZM9 7H17V15H19V5H9V7ZM5 9V19H15V9H5Z" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                </Border>
+                <Grid Grid.Column="1" Background="Transparent" PointerPressed="TitleBar_OnPointerPressed">
+                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="28,0" VerticalAlignment="Center">
+                        <TextBlock Text="X.SuperResolution" FontSize="13" FontWeight="SemiBold" />
+                        <TextBlock Text="/" Classes="Muted" />
+                        <TextBlock Text="{DynamicResource ProductTagline}" Classes="Muted" FontSize="12" />
                     </StackPanel>
                 </Grid>
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <ToggleButton x:Name="ThemeToggle"
-                                  Classes="ThemeSwitch"
-                                  AutomationProperties.AutomationId="ThemeToggle"
-                                  AutomationProperties.Name="{DynamicResource ThemeToggleLabel}"
-                                  ToolTip.Tip="{DynamicResource ThemeToggleLabel}"
-                                  Click="ThemeToggle_OnClick" />
-
-                    <ComboBox Classes="LanguagePicker"
-                              Width="106"
-                              MinHeight="34"
-                              Margin="0,10,4,10"
-                              Padding="9,4"
-                              AutomationProperties.Name="{DynamicResource Language}"
-                              ItemsSource="{Binding LangList}"
-                              SelectedValue="{Binding CurrentLang}"
-                              DisplayMemberBinding="{Binding Value}"
-                              SelectedValueBinding="{Binding Key}"
-                              SelectionChanged="Lang_OnSelectionChanged"
-                              x:CompileBindings="False" />
-
-                    <HyperlinkButton Classes="TitleLink"
-                                     NavigateUri="https://github.com/X-Lucifer"
-                                     Margin="0,10,4,10"
-                                     Content="GitHub" />
-
-                    <Button Classes="WindowAction"
-                            ToolTip.Tip="{DynamicResource Minimize}"
-                            AutomationProperties.Name="{DynamicResource Minimize}"
-                            Click="MinimizeButton_OnClick">
-                        <Canvas Width="16" Height="16">
-                            <Path Data="M 2,8 L 14,8"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1.3" />
-                        </Canvas>
-                    </Button>
-                    <Button Classes="WindowAction"
-                            ToolTip.Tip="{DynamicResource Maximize}"
-                            AutomationProperties.Name="{DynamicResource Maximize}"
-                            Click="MaximizeButton_OnClick">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10"
+                            Margin="0,0,24,0" VerticalAlignment="Center">
+                    <ToggleButton x:Name="LanguageToggle" Classes="LanguageSwitch" Width="76" Height="30"
+                                  MinHeight="30" VerticalAlignment="Center"
+                                  AutomationProperties.AutomationId="LanguageToggle"
+                                  AutomationProperties.Name="{DynamicResource Language}"
+                                  ToolTip.Tip="{DynamicResource Language}"
+                                  Click="LanguageToggle_OnClick" />
+                    <Button x:Name="ThemeToggle" Classes="GhostAction ThemeToggle"
+                            VerticalAlignment="Center"
+                            AutomationProperties.AutomationId="ThemeToggle"
+                            AutomationProperties.Name="{DynamicResource ThemeToggleLabel}"
+                            ToolTip.Tip="{DynamicResource ThemeToggleLabel}" Click="ThemeToggle_OnClick">
                         <Grid Width="16" Height="16">
-                            <Canvas x:Name="MaximizeIcon" Width="16" Height="16">
-                                <Rectangle Canvas.Left="2" Canvas.Top="2" Width="12" Height="12"
-                                           Fill="Transparent"
-                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                           StrokeThickness="1.2" />
-                            </Canvas>
-                            <Canvas x:Name="RestoreIcon" Width="16" Height="16" IsVisible="False">
-                                <Rectangle Canvas.Left="4" Canvas.Top="2" Width="10" Height="10"
-                                           Fill="{DynamicResource TitleBarBrush}"
-                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                           StrokeThickness="1.2" />
-                                <Rectangle Canvas.Left="2" Canvas.Top="4" Width="10" Height="10"
-                                           Fill="{DynamicResource TitleBarBrush}"
-                                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                           StrokeThickness="1.2" />
-                            </Canvas>
+                            <Path x:Name="LightThemeIcon" Stretch="Uniform"
+                                  Stroke="{DynamicResource TextSecondaryBrush}"
+                                  StrokeThickness="1.5"
+                                  Data="M 12,8 A 4,4 0 1 0 12,16 A 4,4 0 1 0 12,8 M 12,2 L 12,4 M 12,20 L 12,22 M 2,12 L 4,12 M 20,12 L 22,12 M 4.93,4.93 L 6.34,6.34 M 17.66,17.66 L 19.07,19.07 M 4.93,19.07 L 6.34,17.66 M 17.66,6.34 L 19.07,4.93" />
+                            <Path x:Name="DarkThemeIcon" Stretch="Uniform"
+                                  Stroke="{DynamicResource TextSecondaryBrush}"
+                                  StrokeThickness="1.5"
+                                  Data="M 16,11 A 7,7 0 1 1 8,3 A 6,6 0 0 0 16,11 Z" />
                         </Grid>
-                    </Button>
-                    <Button Classes="WindowAction WindowClose"
-                            ToolTip.Tip="{DynamicResource Exit}"
-                            AutomationProperties.Name="{DynamicResource Exit}"
-                            Click="CloseButton_OnClick">
-                        <Canvas Width="16" Height="16">
-                            <Path Data="M 3,3 L 13,13 M 13,3 L 3,13"
-                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                  StrokeThickness="1.3" />
-                        </Canvas>
                     </Button>
                 </StackPanel>
             </Grid>
-        </Border>
-
-        <Grid Grid.Row="1"
-              x:Name="WorkbenchEntrance"
-              ColumnDefinitions="*,382"
-              ColumnSpacing="16"
-              Margin="20,18,20,16">
-            <controls:TaskWorkspace Grid.Column="0" />
-
-            <Border Grid.Column="1" Classes="Card" Padding="14">
-                <TabControl Classes="InspectorTabs">
-                    <TabItem Classes="InspectorTab"
-                             Header="{DynamicResource EnhanceTab}"
-                             AutomationProperties.Name="{DynamicResource EnhanceTab}">
-                        <controls:ProcessingSettingsPanel Margin="0,14,0,0" />
-                    </TabItem>
-                    <TabItem Classes="InspectorTab"
-                             Header="{DynamicResource ActivityTab}"
-                             AutomationProperties.Name="{DynamicResource ActivityTab}">
-                        <controls:ActivityPanel Margin="0,14,0,0" />
-                    </TabItem>
-                </TabControl>
-            </Border>
+            <Grid Grid.Row="1" ColumnDefinitions="192,*">
+                <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="0,0,1,0" Padding="18,28,18,20">
+                    <Grid RowDefinitions="Auto,34,*,Auto">
+                        <Grid Margin="8,0" ColumnDefinitions="32,10,*">
+                            <Border Width="32" Height="32" CornerRadius="8"
+                                    Background="{DynamicResource SelectionSurfaceBrush}">
+                                <TextBlock Text="X²" FontSize="16" FontWeight="Bold"
+                                           Foreground="{DynamicResource AccentTextBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center">
+                                <TextBlock Text="SuperResolution" FontSize="11" FontWeight="SemiBold" />
+                                <TextBlock Text="{DynamicResource ProductTagline}" Classes="Muted" FontSize="10" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Grid.Row="2" Spacing="8">
+                            <TextBlock Text="{DynamicResource WorkspaceQueue}" Classes="Eyebrow" Margin="10,0,0,10" />
+                            <RadioButton x:Name="WorkspaceNavigation" Classes="SidebarNav" GroupName="Navigation"
+                                         IsChecked="True"
+                                         AutomationProperties.Name="{DynamicResource ImageWorkspaceNav}">
+                                <Grid ColumnDefinitions="20,*" ColumnSpacing="10">
+                                    <Path Width="16" Height="16" Stretch="Uniform"
+                                          Stroke="{DynamicResource AccentTextBrush}"
+                                          StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
+                                          Data="M 2,3 L 18,3 L 18,17 L 2,17 Z M 2,14 L 7,9 L 11,13 L 14,10 L 18,14 M 12,7 L 14,7" />
+                                    <TextBlock Grid.Column="1" Text="{DynamicResource ImageWorkspaceNav}"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </RadioButton>
+                            <RadioButton x:Name="ActivityNavigation" Classes="SidebarNav" GroupName="Navigation"
+                                         AutomationProperties.Name="{DynamicResource ActivityTab}">
+                                <Grid ColumnDefinitions="20,*" ColumnSpacing="10">
+                                    <Path Width="16" Height="16" Stretch="Uniform"
+                                          Stroke="{DynamicResource TextSecondaryBrush}"
+                                          StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
+                                          Data="M 3,2 L 17,2 L 17,18 L 3,18 Z M 6,6 L 14,6 M 6,10 L 14,10 M 6,14 L 11,14" />
+                                    <TextBlock Grid.Column="1" Text="{DynamicResource ActivityTab}"
+                                               VerticalAlignment="Center" />
+                                </Grid>
+                            </RadioButton>
+                        </StackPanel>
+                        <StackPanel Grid.Row="3" Spacing="12">
+                            <HyperlinkButton Classes="TitleLink" NavigateUri="https://github.com/X-Lucifer"
+                                             HorizontalAlignment="Stretch" Height="34"
+                                             AutomationProperties.Name="GitHub" ToolTip.Tip="GitHub · X-Lucifer">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <PathIcon Width="16" Height="16" VerticalAlignment="Center"
+                                              Foreground="{Binding $parent[HyperlinkButton].Foreground}"
+                                              Data="M12,0 C5.37,0 0,5.37 0,12 C0,17.3 3.44,21.8 8.21,23.39 C8.81,23.5 9.03,23.13 9.03,22.81 L9.03,20.58 C5.69,21.31 4.99,19.17 4.99,19.17 C4.45,17.78 3.66,17.41 3.66,17.41 C2.57,16.67 3.74,16.69 3.74,16.69 C4.95,16.77 5.58,17.92 5.58,17.92 C6.65,19.75 8.39,19.22 9.08,18.91 C9.19,18.13 9.5,17.6 9.84,17.3 C7.17,17 4.37,15.97 4.37,11.37 C4.37,10.06 4.84,8.99 5.6,8.15 C5.48,7.85 5.07,6.63 5.72,4.98 C5.72,4.98 6.72,4.66 9.02,6.21 C9.98,5.94 11,5.8 12,5.8 C13,5.8 14.02,5.94 14.98,6.21 C17.28,4.65 18.28,4.98 18.28,4.98 C18.93,6.63 18.52,7.85 18.4,8.15 C19.17,8.99 19.63,10.06 19.63,11.37 C19.63,15.98 16.82,16.99 14.15,17.29 C14.58,17.66 14.97,18.39 14.97,19.51 L14.97,22.81 C14.97,23.13 15.19,23.51 15.8,23.39 C20.56,21.8 24,17.3 24,12 C24,5.37 18.63,0 12,0 Z" />
+                                    <TextBlock Text="GitHub" VerticalAlignment="Center" />
+                                    <TextBlock Text="↗" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </HyperlinkButton>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Grid Grid.Column="1" Margin="24,20,24,24">
+                    <Grid x:Name="WorkbenchEntrance" ColumnDefinitions="*,356" ColumnSpacing="20"
+                          IsVisible="{Binding IsChecked, ElementName=WorkspaceNavigation}">
+                        <controls:TaskWorkspace />
+                        <Border Grid.Column="1" Classes="Card" Padding="16">
+                            <Grid RowDefinitions="*,Auto">
+                                <controls:ProcessingSettingsPanel />
+                                <TextBlock x:Name="CopyrightFooter" Grid.Row="1" Margin="0,12,0,0"
+                                           Text="{x:Static vm:MainWindowViewModel.Copyright}"
+                                           Classes="Tertiary" FontSize="10" HorizontalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                    <Border Classes="Card" Padding="24" MaxWidth="1100" HorizontalAlignment="Stretch"
+                            IsVisible="{Binding IsChecked, ElementName=ActivityNavigation}">
+                        <Grid RowDefinitions="*,Auto">
+                            <controls:ActivityPanel />
+                            <TextBlock x:Name="ActivityCopyrightFooter" Grid.Row="1" Margin="0,12,0,0"
+                                       Text="{x:Static vm:MainWindowViewModel.Copyright}"
+                                       Classes="Tertiary" FontSize="10" HorizontalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
         </Grid>
-
-        <Border Grid.Row="2"
-                Background="{DynamicResource TitleBarBrush}">
-            <TextBlock Text="{x:Static vm:MainWindowViewModel.Copyright}"
-                       Classes="Tertiary"
-                       FontSize="10"
-                       HorizontalAlignment="Center"
-                       VerticalAlignment="Center" />
-        </Border>
-    </Grid>
+    </Border>
 </Window>

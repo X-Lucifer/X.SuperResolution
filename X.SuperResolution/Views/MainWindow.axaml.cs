@@ -1,8 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
 using LibreHardwareMonitor.Hardware;
 using LibreHardwareMonitor.Hardware.Gpu;
 using X.SuperResolution.Services;
@@ -56,18 +59,52 @@ public partial class MainWindow : Window
         CpuInfo = result.CpuInfo;
         MemorySize = result.MemorySize;
         InitializeComponent();
-        ThemeToggle.IsChecked = Application.Current?.RequestedThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
+        UpdateLanguageButton();
+        UpdateThemeButton();
+        PropertyChanged += (_, change) =>
+        {
+            if (change.Property == ActualThemeVariantProperty)
+            {
+                UpdateThemeButton();
+            }
+            else if (change.Property == WindowStateProperty)
+            {
+                var maximized = WindowState is WindowState.Maximized or WindowState.FullScreen;
+                MaximizeIcon.IsVisible = !maximized;
+                RestoreIcon.IsVisible = maximized;
+                WindowFrame.BorderThickness = new Thickness(maximized ? 0 : 1);
+                Win32Properties.SetWindowCornerPreference(this, maximized
+                    ? Win32Properties.WindowCornerPreference.DoNotRound
+                    : Win32Properties.WindowCornerPreference.Round);
+            }
+        };
     }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        UpdateLanguageButton();
         if (DataContext is MainWindowViewModel vm &&
             GpuList.Count > 0 &&
             !GpuList.ContainsKey(vm.SelectedGpuIndex))
         {
             vm.SelectedGpuIndex = GpuList.Keys.First();
         }
+    }
+
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        if (WindowState != WindowState.Normal || Screens.ScreenFromWindow(this) is not { } screen) return;
+
+        // Keep the initial workspace inside the usable desktop at higher display scaling.
+        var availableWidth = screen.WorkingArea.Width / RenderScaling;
+        var availableHeight = screen.WorkingArea.Height / RenderScaling;
+        Width = Math.Min(Width, Math.Max(MinWidth, availableWidth - 24));
+        Height = Math.Min(Height, Math.Max(MinHeight, availableHeight - 24));
+        Position = new PixelPoint(
+            screen.WorkingArea.X + (int)Math.Max(0, (screen.WorkingArea.Width - Width * RenderScaling) / 2),
+            screen.WorkingArea.Y + (int)Math.Max(0, (screen.WorkingArea.Height - Height * RenderScaling) / 2));
     }
 
     private static HardwareInfo DetectHardware()
@@ -123,24 +160,38 @@ public partial class MainWindow : Window
         public string MemorySize { get; init; }
     }
 
-    private void Lang_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void LanguageToggle_OnClick(object sender, RoutedEventArgs e)
     {
-        var code = ((ComboBox)sender).SelectedValue?.ToString();
-        if (string.IsNullOrWhiteSpace(code))
-        {
-            return;
-        }
-
+        var code = ((ToggleButton)sender).IsChecked == true ? "en-US" : "zh-CN";
         ApplyLanguage(code);
         if (DataContext is MainWindowViewModel vm)
         {
             vm.ChangeLanguage(code);
         }
+
+        UpdateLanguageButton();
+        UpdateThemeButton();
+    }
+
+    private void UpdateLanguageButton()
+    {
+        if (LanguageToggle is null) return;
+        if (DataContext is MainWindowViewModel vm)
+        {
+            LanguageToggle.IsChecked = string.Equals(vm.CurrentLang, "en-US", StringComparison.OrdinalIgnoreCase);
+        }
+
+        var key = LanguageToggle.IsChecked == true ? "SwitchToChineseLanguage" : "SwitchToEnglishLanguage";
+        if (this.TryFindResource(key, out var label))
+        {
+            LanguageToggle.SetValue(AutomationProperties.NameProperty, label?.ToString());
+            ToolTip.SetTip(LanguageToggle, label);
+        }
     }
 
     private void ThemeToggle_OnClick(object sender, RoutedEventArgs e)
     {
-        var theme = ((ToggleButton)sender).IsChecked == true ? "Dark" : "Light";
+        var theme = ActualThemeVariant == ThemeVariant.Dark ? "Light" : "Dark";
         App.ApplyTheme(theme);
         if (DataContext is MainWindowViewModel vm)
         {
@@ -148,9 +199,29 @@ public partial class MainWindow : Window
         }
     }
 
+    private void UpdateThemeButton()
+    {
+        if (ThemeToggle is null) return;
+        var dark = ActualThemeVariant == ThemeVariant.Dark;
+        LightThemeIcon.IsVisible = !dark;
+        DarkThemeIcon.IsVisible = dark;
+        var key = dark ? "SwitchToLightTheme" : "SwitchToDarkTheme";
+        if (this.TryFindResource(key, out var label))
+        {
+            ThemeToggle.SetValue(AutomationProperties.NameProperty, label?.ToString());
+            ToolTip.SetTip(ThemeToggle, label);
+        }
+    }
+
     private void TitleBar_OnPointerPressed(object sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        if (e.Source is Visual source &&
+            (source is Button || source.GetVisualAncestors().Any(ancestor => ancestor is Button)))
         {
             return;
         }
@@ -184,9 +255,5 @@ public partial class MainWindow : Window
         WindowState = WindowState == WindowState.Maximized
             ? WindowState.Normal
             : WindowState.Maximized;
-
-        var is_maximized = WindowState == WindowState.Maximized;
-        MaximizeIcon.IsVisible = !is_maximized;
-        RestoreIcon.IsVisible = is_maximized;
     }
 }
