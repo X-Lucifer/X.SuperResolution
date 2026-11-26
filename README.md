@@ -31,13 +31,9 @@
 
 当前仓库面向 **Windows 10 / 11 x64** 提供发布脚本，使用 **.NET 10**。目标电脑需要支持 Vulkan 的 GPU 及相应的 x64 显卡驱动。
 
-| 构建包 | .NET 运行时 | 模型文件 |
-| --- | --- | --- |
-| 完整包 `full` | 已包含，无需单独安装 .NET | 已包含 |
-| 精简包 `thin` | 需要安装 .NET 10 x64 Runtime | 需要另行补齐 |
-| 原生完整包 `nativeaot` | 无需安装 .NET | 已包含 |
+两款绿色版均内置 .NET 运行时和所需的原生运行库，解压后即可启动 `X.SuperResolution.exe`。Full 随附全部内置模型，Thin 只省去模型文件。使用 Thin 处理图片前，将所需引擎的模型目录放到主程序旁。
 
-Full 与 Thin 将托管程序集和原生引擎合并到单个 `X.SuperResolution.exe`，并复制所需的 `vcomp140.dll`；Full 模式同时内置 .NET 运行时。NativeAOT 将应用预编译为原生 EXE，NCNN、OpenMP 和图形库以 DLL 随包分发。各版本均从应用旁的模型目录读取模型。
+托管版和 NativeAOT 安装包均包含全部内置模型。NativeAOT 将应用预编译为原生 EXE，NCNN、OpenMP 和图形库以 DLL 随包分发。
 
 ## 快速开始
 
@@ -95,32 +91,22 @@ dotnet run --project .\X.SuperResolution\X.SuperResolution.csproj --no-build
 
 ## 构建发布包
 
-发布脚本需要 .NET 10 SDK、7-Zip（`7z` 命令）以及上述 Visual C++ OpenMP 运行库。生成安装程序还需要 NSIS 3 Unicode、MSVC C++ 编译器和 Windows SDK；安装包脚本会自动查找这些工具。
+准备 .NET 10 SDK、7-Zip、NSIS 3 Unicode、MSVC C++ 桌面开发工具和 Windows SDK。在仓库根目录运行以下命令即可发布。
 
 ```powershell
-# 完整包：包含运行时与模型
-.\scripts\publish-win-x64-full.ps1
-
-# 精简包：不包含运行时与模型
-.\scripts\publish-win-x64-thin.ps1
-
-# NativeAOT 完整包，需要 MSVC x64 工具链和 Windows SDK
-.\scripts\publish-win-x64-full.ps1 -NativeAot
-
-# Windows 安装程序：默认发布 Full 后打包
-.\scripts\build-installer.ps1
-.\scripts\build-installer.ps1 -NativeAot
+.\scripts\release-win-x64.ps1
 ```
 
-| 产物 | 输出路径 |
-| --- | --- |
-| 完整包 | `artifacts/packages/X.SuperResolution-win-x64-full.7z` |
-| 精简包 | `artifacts/packages/X.SuperResolution-win-x64-thin.7z` |
-| NativeAOT 完整包 | `artifacts/packages/X.SuperResolution-win-x64-nativeaot.7z` |
-| NativeAOT 安装程序 | `artifacts/installer/X.SuperResolution-Setup-<版本>-win-x64-nativeaot.exe` |
-| 安装程序 | `artifacts/installer/X.SuperResolution-Setup-<版本>-win-x64.exe` |
+四个发行文件都在 `artifacts/release/` 目录下。
 
-发布目录均在 `artifacts/publish/` 下，分别为 `win-x64-full/`、`win-x64-thin/` 和 `win-x64-nativeaot/`。安装程序采用石墨／雾白无边框界面，自动生成版本、文件清单与主题资源，支持原位升级，并在卸载时保留图片、output 和 settings.json。更多选项见 [installer/README.md](installer/README.md)。
+| 文件名 | 内容 |
+| --- | --- |
+| `X.SuperResolution-win-x64-full.7z` | 含全部内置模型的绿色版 |
+| `X.SuperResolution-win-x64-thin.7z` | 仅省去模型的绿色版 |
+| `X.SuperResolution-win-x64.exe` | 含全部内置模型的托管版安装包 |
+| `X.SuperResolution-win-x64-NativeAOT.exe` | 含全部内置模型的 NativeAOT 安装包 |
+
+单独生成一种包或复用已有发布目录的命令见[安装包构建说明](installer/README.md)。
 
 ## 常见问题
 

@@ -4,10 +4,18 @@ NSIS 负责文件安装、快捷方式、注册和卸载，原生 C++ 插件负�
 
 ## 构建
 
-在仓库根目录执行：
+在仓库根目录执行以下命令，即可生成两款绿色版和两款安装包。脚本分别发布一次托管版和 NativeAOT 版，复用托管发布结果生成 Full、Thin 压缩包和托管安装包。四个固定名称的发行文件位于 `artifacts/release/`。[发行文件清单](../README.md#构建发布包)
 
 ```powershell
- .\scripts\build-installer.ps1
+.\scripts\release-win-x64.ps1
+```
+
+四个文件使用相同的程序版本。全部生成成功后才替换 `artifacts/release/`，上一套文件保留在同级的 `release.previous-<ID>/`。
+
+单独构建安装包时，可按需运行其中一条命令。
+
+```powershell
+.\scripts\build-installer.ps1
 # NativeAOT 完整安装包
 .\scripts\build-installer.ps1 -NativeAot
 ```
@@ -80,7 +88,7 @@ makensis /DPUBLISH_DIR=D:\Release\SuperResolution .\installer\X.SuperResolution.
 .\scripts\publish-win-x64-full.ps1 -SkipArchive
 ```
 
-三种模式分别写入独立目录。Full 包含运行时与模型，Thin 需要 .NET 10 x64 Runtime 和所需模型。两者都使用托管单文件发布。NativeAOT 完整包使用独立的编译缓存，归档名为 `X.SuperResolution-win-x64-nativeaot.7z`。发布成功并通过验证后，旧目录会重命名为 `.previous-<ID>` 备份。
+单独发布时，三种模式分别写入上表所列的发布目录，压缩包位于 `artifacts/packages/`。Full 与 Thin 都使用自包含的托管单文件程序，Thin 只省去模型。NativeAOT 完整包使用独立的编译缓存，归档名为 `X.SuperResolution-win-x64-nativeaot.7z`。发布成功并通过验证后，旧目录会重命名为 `.previous-<ID>` 备份。
 
 ## 静默安装与卸载
 

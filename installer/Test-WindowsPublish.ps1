@@ -49,15 +49,21 @@ function Test-WindowsPublish {
         }
     } else {
         $bundle = Read-SingleFileBundle -Executable $exe
-        $contained = $Flavor -eq 'Full'
-        if ($bundle.SelfContained -ne $contained -or ($contained -and -not $bundle.Files.ContainsKey('System.Private.CoreLib.dll'))) {
-            throw "Unexpected runtime in $Flavor single-file bundle."
+        if (-not $bundle.SelfContained -or -not $bundle.Files.ContainsKey('System.Private.CoreLib.dll')) {
+            throw "$Flavor must include the .NET runtime in its single-file bundle."
+        }
+        if ($bundle.Files.Keys -match '^models(?:[-\\/]|$)') {
+            throw 'Model files must stay outside the managed executable so it can also be used in the Thin archive.'
         }
         foreach ($name in @("$AssemblyName.dll") + $nativeLibraries) {
             if (-not $bundle.Files.ContainsKey($name)) { throw "The single-file bundle is missing $name." }
         }
     }
-    if ($Flavor -ne 'Thin') {
+    if ($Flavor -eq 'Thin') {
+        if (Get-ChildItem -LiteralPath $PublishDir -Directory -Filter 'models*') {
+            throw 'Thin publish must exclude model directories.'
+        }
+    } else {
         $engineDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'X.SuperResolution.Engine'
         foreach ($directory in @('models','models-cunet','models-srmd','models-upconv_7_anime_style_art_rgb','models-upconv_7_photo')) {
             $models = @(Get-ChildItem -LiteralPath (Join-Path $engineDir $directory) -Filter '*.param' -File)
