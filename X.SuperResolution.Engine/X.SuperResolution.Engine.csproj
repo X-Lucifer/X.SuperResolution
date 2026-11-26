@@ -1,5 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+    <PropertyGroup>
+        <IsAotCompatible>true</IsAotCompatible>
+    </PropertyGroup>
+
     <ItemGroup>
         <Content Condition="'$(IncludeModels)' != 'false'" Include="models\**\*.*;models-cunet\**\*.*;models-srmd\**\*.*;models-upconv_7_anime_style_art_rgb\**\*.*;models-upconv_7_photo\**\*.*">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

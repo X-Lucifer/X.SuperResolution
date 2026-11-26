@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:X.SuperResolution.Controls"
+             xmlns:vm="using:X.SuperResolution.ViewModels"
+             x:Class="X.SuperResolution.Controls.AboutPage">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="16" Margin="0,0,0,4">
+            <Border Classes="Card" Padding="20">
+                <Grid ColumnDefinitions="60,*,Auto" ColumnSpacing="18">
+                    <Border Width="60" Height="60" VerticalAlignment="Center"
+                            Background="{DynamicResource AccentTextBrush}">
+                        <Border.OpacityMask>
+                            <ImageBrush Source="/Assets/logo.png" Stretch="Uniform" />
+                        </Border.OpacityMask>
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="7" VerticalAlignment="Center">
+                        <WrapPanel ItemSpacing="10" LineSpacing="4">
+                            <TextBlock Text="X.SuperResolution" FontSize="22" FontWeight="SemiBold" />
+                            <Border Padding="8,3" CornerRadius="6" VerticalAlignment="Center"
+                                    Background="{DynamicResource SelectionSurfaceBrush}">
+                                <TextBlock Classes="Data" FontSize="11" Foreground="{DynamicResource AccentTextBrush}"
+                                           Text="{x:Static controls:AboutPage.VersionLabel}" />
+                            </Border>
+                        </WrapPanel>
+                        <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{DynamicResource AboutSummary}" />
+                    </StackPanel>
+                    <HyperlinkButton Grid.Column="2" Classes="TitleLink"
+                                     NavigateUri="https://github.com/X-Lucifer/X.SuperResolution"
+                                     MinHeight="36" VerticalAlignment="Center" Padding="12,6"
+                                     AutomationProperties.Name="{DynamicResource AboutGitHub}"
+                                     ToolTip.Tip="{DynamicResource AboutGitHub}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Width="18" Height="18" VerticalAlignment="Center"
+                                      Data="M12,0 C5.37,0 0,5.37 0,12 C0,17.3 3.44,21.8 8.21,23.39 C8.81,23.5 9.03,23.13 9.03,22.81 L9.03,20.58 C5.69,21.31 4.99,19.17 4.99,19.17 C4.45,17.78 3.66,17.41 3.66,17.41 C2.57,16.67 3.74,16.69 3.74,16.69 C4.95,16.77 5.58,17.92 5.58,17.92 C6.65,19.75 8.39,19.22 9.08,18.91 C9.19,18.13 9.5,17.6 9.84,17.3 C7.17,17 4.37,15.97 4.37,11.37 C4.37,10.06 4.84,8.99 5.6,8.15 C5.48,7.85 5.07,6.63 5.72,4.98 C5.72,4.98 6.72,4.66 9.02,6.21 C9.98,5.94 11,5.8 12,5.8 C13,5.8 14.02,5.94 14.98,6.21 C17.28,4.65 18.28,4.98 18.28,4.98 C18.93,6.63 18.52,7.85 18.4,8.15 C19.17,8.99 19.63,10.06 19.63,11.37 C19.63,15.98 16.82,16.99 14.15,17.29 C14.58,17.66 14.97,18.39 14.97,19.51 L14.97,22.81 C14.97,23.13 15.19,23.51 15.8,23.39 C20.56,21.8 24,17.3 24,12 C24,5.37 18.63,0 12,0 Z" />
+                            <TextBlock Text="GitHub" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </HyperlinkButton>
+                </Grid>
+            </Border>
+            <TextBlock Classes="SectionTitle" Text="{DynamicResource AboutFeatures}" />
+            <UniformGrid Columns="2" RowSpacing="12" ColumnSpacing="12">
+                <Border Classes="Card" Padding="18">
+                    <StackPanel Spacing="8">
+                        <TextBlock FontWeight="SemiBold" Text="{DynamicResource AboutEngines}" />
+                        <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{DynamicResource AboutEnginesBody}" />
+                    </StackPanel>
+                </Border>
+                <Border Classes="Card" Padding="18">
+                    <StackPanel Spacing="8">
+                        <TextBlock FontWeight="SemiBold" Text="{DynamicResource AboutQueue}" />
+                        <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{DynamicResource AboutQueueBody}" />
+                    </StackPanel>
+                </Border>
+                <Border Classes="Card" Padding="18">
+                    <StackPanel Spacing="8">
+                        <TextBlock FontWeight="SemiBold" Text="{DynamicResource AboutExport}" />
+                        <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{DynamicResource AboutExportBody}" />
+                    </StackPanel>
+                </Border>
+                <Border Classes="Card" Padding="18">
+                    <StackPanel Spacing="8">
+                        <TextBlock FontWeight="SemiBold" Text="{DynamicResource AboutPerformance}" />
+                        <TextBlock Classes="Muted" TextWrapping="Wrap" Text="{DynamicResource AboutPerformanceBody}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+            <HyperlinkButton Classes="TitleLink" HorizontalAlignment="Left" FontSize="11"
+                             NavigateUri="https://github.com/X-Lucifer"
+                             Content="{x:Static vm:MainWindowViewModel.Copyright}"
+                             AutomationProperties.Name="{DynamicResource AboutAuthorGitHub}"
+                             ToolTip.Tip="{DynamicResource AboutAuthorGitHub}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

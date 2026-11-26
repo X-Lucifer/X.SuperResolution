@@ -116,9 +116,9 @@
     </Style>
 
     <Style Selector="Button">
-        <Setter Property="MinHeight" Value="40" />
-        <Setter Property="Padding" Value="15,10" />
-        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="12,6" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="Background" Value="{DynamicResource ElevatedSurfaceBrush}" />
@@ -280,27 +280,15 @@
     <Style Selector="Button.DangerAction.ActionButton:pressed">
         <Setter Property="BorderBrush" Value="{DynamicResource DangerBorderPressedBrush}" />
     </Style>
-    <!-- Keep each task action recognizable when unavailable, while reducing its visual emphasis. -->
-    <Style Selector="Button.ClearAction.ActionButton:disabled">
-        <Setter Property="Background" Value="{DynamicResource ClearActionSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource ClearActionBorderBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
-        <Setter Property="Opacity" Value="0.55" />
-    </Style>
-    <Style Selector="Button.DangerAction.ActionButton:disabled">
-        <Setter Property="Background" Value="{DynamicResource DangerSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource DangerBorderBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
-        <Setter Property="Opacity" Value="0.55" />
-    </Style>
-    <Style Selector="Button.PrimaryAction.ActionButton:disabled">
-        <Setter Property="Background" Value="{DynamicResource SelectionSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
-        <Setter Property="Opacity" Value="0.55" />
+    <Style
+        Selector="Button.ClearAction.ActionButton:disabled, Button.DangerAction.ActionButton:disabled, Button.PrimaryAction.ActionButton:disabled">
+        <Setter Property="Background" Value="{DynamicResource SubtleSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
+        <Setter Property="Opacity" Value="0.72" />
     </Style>
     <Style Selector="Button.PrimaryAction.ActionButton:disabled TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
     </Style>
     <Style Selector="Button.HeaderAction">
         <Setter Property="MinWidth" Value="128" />
@@ -449,17 +437,20 @@
         <Setter Property="Background" Value="{DynamicResource PressedSurfaceBrush}" />
     </Style>
 
-    <Style Selector="ComboBox">
-        <Setter Property="MinHeight" Value="38" />
-        <Setter Property="Padding" Value="11,7" />
+    <Style Selector="TextBox:not(.LogViewer), ComboBox">
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="Padding" Value="10,5" />
         <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="{DynamicResource FieldSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="ComboBox">
+        <Setter Property="MaxDropDownHeight" Value="300" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Background" Value="{DynamicResource FieldSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <ControlTemplate>
@@ -471,6 +462,10 @@
                             CornerRadius="{TemplateBinding CornerRadius}"
                             MinHeight="{TemplateBinding MinHeight}">
                         <Grid ColumnDefinitions="*,24">
+                            <TextBlock Name="ComboPlaceholder" IsVisible="False" IsHitTestVisible="False"
+                                       Text="{TemplateBinding PlaceholderText}" Margin="{TemplateBinding Padding}"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
                             <ContentPresenter Name="SelectionPresenter"
                                               Content="{TemplateBinding SelectionBoxItem}"
                                               ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
@@ -511,7 +506,7 @@
                                 BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="1">
                             <ScrollViewer Name="ComboPopupContent"
-                                          MaxHeight="300"
+                                          MaxHeight="{TemplateBinding MaxDropDownHeight}"
                                           HorizontalScrollBarVisibility="Disabled"
                                           VerticalScrollBarVisibility="Auto">
                                 <ItemsPresenter Name="PART_ItemsPresenter"
@@ -523,16 +518,24 @@
             </ControlTemplate>
         </Setter>
     </Style>
+    <Style Selector="ComboBox[SelectedIndex=-1] /template/ TextBlock#ComboPlaceholder">
+        <Setter Property="IsVisible" Value="True" />
+    </Style>
     <Style Selector="ComboBox:pointerover">
         <Setter Property="Background" Value="{DynamicResource HoverSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
     </Style>
-    <Style Selector="ComboBox:dropdownopen">
-        <Setter Property="Background" Value="{DynamicResource PressedSurfaceBrush}" />
+    <Style Selector="ComboBox:focus, ComboBox:dropdownopen">
+        <Setter Property="Background" Value="{DynamicResource FieldSurfaceBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
-    <Style Selector="ComboBox:disabled">
+    <Style Selector="TextBox:not(.LogViewer):pointerover, TextBox:not(.LogViewer):focus">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="TextBox:not(.LogViewer):disabled, ComboBox:disabled">
         <Setter Property="Background" Value="{DynamicResource SubtleSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
         <Setter Property="Opacity" Value="0.7" />
         <Setter Property="Cursor" Value="Arrow" />
@@ -560,29 +563,10 @@
         <Setter Property="Width" Value="168" />
         <Setter Property="MinWidth" Value="168" />
         <Setter Property="MaxWidth" Value="168" />
-        <Setter Property="MinHeight" Value="34" />
-        <Setter Property="Height" Value="34" />
-        <Setter Property="Padding" Value="10,5" />
+        <Setter Property="Height" Value="36" />
         <Setter Property="HorizontalAlignment" Value="Right" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="Background" Value="{DynamicResource FieldSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-        <Setter Property="CornerRadius" Value="6" />
-    </Style>
-    <Style Selector="ComboBox.InlineField:pointerover">
-        <Setter Property="Background" Value="{DynamicResource HoverSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
-    </Style>
-    <Style Selector="ComboBox.InlineField:focus">
-        <Setter Property="Background" Value="{DynamicResource FieldSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-    </Style>
-    <Style Selector="ComboBox.InlineField /template/ Path#DropDownGlyph">
-        <Setter Property="Width" Value="9" />
-        <Setter Property="Height" Value="9" />
-        <Setter Property="Stroke" Value="{DynamicResource TextTertiaryBrush}" />
+        <Setter Property="FontSize" Value="12" />
     </Style>
     <Style Selector="ComboBox /template/ ContentPresenter#SelectionPresenter TextBlock">
         <Setter Property="TextWrapping" Value="NoWrap" />
@@ -616,8 +600,8 @@
         </Setter>
     </Style>
     <Style Selector="ComboBoxItem:pointerover">
-        <Setter Property="Background" Value="{DynamicResource ComboHoverSurfaceBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HoverSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
     <Style Selector="ComboBoxItem:pressed">
         <Setter Property="Background" Value="{DynamicResource SelectionSurfaceBrush}" />
@@ -646,25 +630,29 @@
         <Setter Property="BorderThickness" Value="0" />
     </Style>
     <Style Selector="TextBox">
-        <Setter Property="CornerRadius" Value="8" />
-        <Setter Property="Background" Value="{DynamicResource ElevatedSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource PrimaryBrush}" />
         <Setter Property="SelectionForegroundBrush" Value="{DynamicResource PrimaryContentBrush}" />
     </Style>
-    <Style Selector="TextBox:pointerover">
+    <Style Selector="TextBox:not(.LogViewer)">
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <!-- Fluent paints TextBox interaction states directly on the template border. -->
+    <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="{DynamicResource HoverSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
     </Style>
-    <Style Selector="TextBox:focus">
-        <Setter Property="Background" Value="{DynamicResource ElevatedSurfaceBrush}" />
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+        <Setter Property="Background" Value="{DynamicResource FieldSurfaceBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
-    <Style Selector="TextBox:disabled">
+    <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement">
         <Setter Property="Background" Value="{DynamicResource SubtleSurfaceBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
-        <Setter Property="Opacity" Value="0.7" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    </Style>
+    <Style Selector="TextBox:error /template/ Border#PART_BorderElement">
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
     </Style>
     <Style Selector="TextBox.LogViewer">
         <Setter Property="Template">
@@ -735,7 +723,7 @@
                     <Border Name="CompactSwitchTrack"
                             CornerRadius="11"
                             Background="{DynamicResource ElevatedSurfaceBrush}"
-                            BorderBrush="Transparent"
+                            BorderBrush="{DynamicResource BorderStrongBrush}"
                             BorderThickness="1" />
                     <Canvas Name="PART_SwitchKnob" Width="38" Height="22">
                         <Grid Name="PART_MovingKnobs"
@@ -750,7 +738,7 @@
                             <Ellipse Name="CompactSwitchKnob"
                                      Width="16"
                                      Height="16"
-                                     Fill="{DynamicResource SurfaceBrush}" />
+                                     Fill="{DynamicResource TextSecondaryBrush}" />
                         </Grid>
                     </Canvas>
                 </Grid>
@@ -759,7 +747,10 @@
     </Style>
     <Style Selector="ToggleSwitch.CompactSwitch:pointerover /template/ Border#CompactSwitchTrack">
         <Setter Property="Background" Value="{DynamicResource HoverSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{DynamicResource TextSecondaryBrush}" />
+    </Style>
+    <Style Selector="ToggleSwitch.CompactSwitch:checked /template/ Ellipse#CompactSwitchKnob">
+        <Setter Property="Fill" Value="{DynamicResource PrimaryContentBrush}" />
     </Style>
     <Style Selector="ToggleSwitch.CompactSwitch:checked /template/ Border#CompactSwitchTrack">
         <Setter Property="Background" Value="{DynamicResource PrimaryBrush}" />
@@ -807,8 +798,8 @@
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
     <Style Selector="RadioButton.SidebarNav:checked">
-        <Setter Property="Background" Value="{DynamicResource SelectionSurfaceBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource SelectedNavTextBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="RadioButton.SidebarNav:pressed">
@@ -869,7 +860,7 @@
         </Setter>
         <Setter Property="ItemsPanel">
             <ItemsPanelTemplate>
-                <UniformGrid Rows="1" Columns="2" />
+                <UniformGrid Rows="1" />
             </ItemsPanelTemplate>
         </Setter>
         <Setter Property="Background" Value="Transparent" />
@@ -884,7 +875,7 @@
                             CornerRadius="8"
                             Background="{DynamicResource ElevatedSurfaceBrush}">
                         <Grid>
-                            <controls:SelectionIndicator ItemCount="2"
+                            <controls:SelectionIndicator ItemCount="{TemplateBinding ItemCount}"
                                                          SelectedIndex="{TemplateBinding SelectedIndex}">
                                 <Border Classes="SelectionPill"
                                         Background="{DynamicResource SurfaceBrush}"
@@ -1195,10 +1186,6 @@
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
-    <Style Selector="ComboBox:focus">
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-    </Style>
     <Style Selector="RadioButton.EngineSegment:focus-visible">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -1266,9 +1253,6 @@
     <Style Selector="Border.TaskItem:pointerover">
         <Setter Property="Background" Value="{DynamicResource SubtleSurfaceBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
-    </Style>
-    <Style Selector="ComboBox:dropdownopen /template/ Border#ComboFieldSurface">
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     </Style>
     <Style Selector="ToolTip /template/ Border">
         <Setter Property="BoxShadow" Value="{DynamicResource PopupShadow}" />

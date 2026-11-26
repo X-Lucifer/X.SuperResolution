@@ -1,23 +1,22 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:X.SuperResolution.ViewModels"
-             xmlns:views="using:X.SuperResolution.Views"
              x:Class="X.SuperResolution.Controls.ActivityPanel"
              x:DataType="vm:MainWindowViewModel">
-    <Grid RowDefinitions="Auto,Auto,*" ColumnDefinitions="*,300" RowSpacing="20" ColumnSpacing="20">
+    <Grid RowDefinitions="Auto,Auto,*" ColumnDefinitions="*,*" RowSpacing="16" ColumnSpacing="16">
         <StackPanel Grid.Row="0" Grid.ColumnSpan="2" Spacing="6">
             <TextBlock Classes="PageTitle" Text="{DynamicResource ActivityTab}" />
             <TextBlock Text="{DynamicResource RunDetailsHint}" Classes="Muted" FontSize="12" TextWrapping="Wrap" />
         </StackPanel>
 
-        <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="20">
-            <Border Grid.Column="0" Classes="Card" Padding="20" MinHeight="108">
+        <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,*" ColumnSpacing="16">
+            <Border Grid.Column="0" Classes="Card" Padding="20,16" MinHeight="88">
                 <StackPanel Spacing="10">
                     <TextBlock Text="{DynamicResource BatchElapsed}" Classes="FieldLabel" />
                     <TextBlock Text="{Binding BatchElapsedText}" Classes="Data" FontSize="22" FontWeight="SemiBold" />
                 </StackPanel>
             </Border>
-            <Border Grid.Column="1" Classes="Card" Padding="20" MinHeight="108">
+            <Border Grid.Column="1" Classes="Card" Padding="20,16" MinHeight="88">
                 <StackPanel Spacing="10">
                     <TextBlock Text="{DynamicResource BatchStartTime}" Classes="FieldLabel" />
                     <TextBlock Text="{Binding BatchStartTimeText}" Classes="Data" FontSize="22" FontWeight="SemiBold"
@@ -32,7 +31,7 @@
                     <TextBlock Text="{DynamicResource ActivityLog}" FontSize="14" FontWeight="SemiBold"
                                VerticalAlignment="Center" />
                     <Button Grid.Column="1" Classes="GhostAction" Content="{DynamicResource ClearLog}"
-                            Height="34" MinHeight="34" Padding="10,6" FontSize="12"
+                            Height="36" MinHeight="36" Padding="12,6" FontSize="12"
                             Command="{Binding ClearLogCommand}" />
                 </Grid>
                 <Border Grid.Row="1" Background="{DynamicResource BorderBrush}" />
@@ -70,11 +69,10 @@
                             <TextBlock Classes="FieldLabel" Text="{DynamicResource Manufacturer}"
                                        VerticalAlignment="Center" />
                             <SelectableTextBlock Grid.Column="1"
-                                                 Text="{Binding SysInfo.ManufacturerName, RelativeSource={RelativeSource AncestorType=views:MainWindow}}"
+                                                 Text="{Binding Hardware.Manufacturer}"
                                                  TextTrimming="CharacterEllipsis"
                                                  FontSize="12"
-                                                 VerticalAlignment="Center"
-                                                 x:CompileBindings="False" />
+                                                 VerticalAlignment="Center" />
                         </Grid>
                     </Border>
                     <Border Classes="GroupDivider" />
@@ -83,12 +81,11 @@
                             <TextBlock Classes="FieldLabel" Text="{DynamicResource ProductName}"
                                        VerticalAlignment="Center" />
                             <SelectableTextBlock Grid.Column="1"
-                                                 Text="{Binding SysInfo.ProductName, RelativeSource={RelativeSource AncestorType=views:MainWindow}}"
+                                                 Text="{Binding Hardware.ProductName}"
                                                  TextWrapping="Wrap"
-                                                 ToolTip.Tip="{Binding SysInfo.ProductName, RelativeSource={RelativeSource AncestorType=views:MainWindow}}"
+                                                 ToolTip.Tip="{Binding Hardware.ProductName}"
                                                  FontSize="12"
-                                                 VerticalAlignment="Center"
-                                                 x:CompileBindings="False" />
+                                                 VerticalAlignment="Center" />
                         </Grid>
                     </Border>
                     <Border Classes="GroupDivider" />
@@ -97,12 +94,11 @@
                             <TextBlock Classes="FieldLabel" Text="{DynamicResource Processor}"
                                        VerticalAlignment="Center" />
                             <SelectableTextBlock Grid.Column="1"
-                                                 Text="{Binding CpuInfo.Version, RelativeSource={RelativeSource AncestorType=views:MainWindow}}"
+                                                 Text="{Binding Hardware.Processor}"
                                                  TextTrimming="CharacterEllipsis"
-                                                 ToolTip.Tip="{Binding CpuInfo.Version, RelativeSource={RelativeSource AncestorType=views:MainWindow}}"
+                                                 ToolTip.Tip="{Binding Hardware.Processor}"
                                                  FontSize="12"
-                                                 VerticalAlignment="Center"
-                                                 x:CompileBindings="False" />
+                                                 VerticalAlignment="Center" />
                         </Grid>
                     </Border>
                     <Border Classes="GroupDivider" />
@@ -110,11 +106,10 @@
                         <Grid ColumnDefinitions="100,*" ColumnSpacing="8">
                             <TextBlock Classes="FieldLabel" Text="{DynamicResource CpuCore}" VerticalAlignment="Center" />
                             <SelectableTextBlock Grid.Column="1"
-                                                 Text="{Binding CpuCore, RelativeSource={RelativeSource AncestorType=views:MainWindow}}"
+                                                 Text="{Binding Hardware.CpuCore}"
                                                  Classes="Data"
                                                  FontSize="12"
-                                                 VerticalAlignment="Center"
-                                                 x:CompileBindings="False" />
+                                                 VerticalAlignment="Center" />
                         </Grid>
                     </Border>
                     <Border Classes="GroupDivider" />
@@ -123,11 +118,10 @@
                             <TextBlock Classes="FieldLabel" Text="{DynamicResource MemorySize}"
                                        VerticalAlignment="Center" />
                             <SelectableTextBlock Grid.Column="1"
-                                                 Text="{Binding MemorySize, RelativeSource={RelativeSource AncestorType=views:MainWindow}}"
+                                                 Text="{Binding Hardware.MemorySize}"
                                                  Classes="Data"
                                                  FontSize="12"
-                                                 VerticalAlignment="Center"
-                                                 x:CompileBindings="False" />
+                                                 VerticalAlignment="Center" />
                         </Grid>
                     </Border>
                     <Border Classes="GroupDivider" />
@@ -136,10 +130,9 @@
                             <TextBlock Classes="FieldLabel" Text="{DynamicResource UserName}"
                                        VerticalAlignment="Center" />
                             <SelectableTextBlock Grid.Column="1"
-                                                 Text="{Binding UserName, RelativeSource={RelativeSource AncestorType=views:MainWindow}}"
+                                                 Text="{Binding Hardware.UserName}"
                                                  FontSize="12"
-                                                 VerticalAlignment="Center"
-                                                 x:CompileBindings="False" />
+                                                 VerticalAlignment="Center" />
                         </Grid>
                     </Border>
                     <Border Classes="GroupDivider" />
@@ -148,12 +141,11 @@
                             <TextBlock Classes="FieldLabel" Text="{DynamicResource SerialNumber}"
                                        VerticalAlignment="Center" />
                             <SelectableTextBlock Grid.Column="1"
-                                                 Text="{Binding SysInfo.SerialNumber, RelativeSource={RelativeSource AncestorType=views:MainWindow}}"
+                                                 Text="{Binding Hardware.SerialNumber}"
                                                  Classes="Data"
                                                  TextTrimming="CharacterEllipsis"
                                                  FontSize="11"
-                                                 VerticalAlignment="Center"
-                                                 x:CompileBindings="False" />
+                                                 VerticalAlignment="Center" />
                         </Grid>
                     </Border>
                 </StackPanel>

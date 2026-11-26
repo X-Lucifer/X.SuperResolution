@@ -1,33 +1,39 @@
 # X.SuperResolution Windows 安装包
 
-> 更新时间：2026-09-14
-
-NSIS 负责文件安装、快捷方式、注册和卸载，原生 C++ 插件负责完整的无边框界面。安装器采用与 XXray 相同的石墨／雾白配色、圆角、按钮尺寸与步骤布局；语义颜色从本项目的 `WorkbenchColors.axaml` 生成。
+NSIS 负责文件安装、快捷方式、注册和卸载，原生 C++ 插件负责无边框界面。安装器使用石墨绿的亮色与暗色外观，颜色取自本项目的 `WorkbenchColors.axaml`。
 
 ## 构建
 
 在仓库根目录执行：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-installer.ps1
+ .\scripts\build-installer.ps1
+# NativeAOT 完整安装包
+.\scripts\build-installer.ps1 -NativeAot
 ```
 
 需要 Windows x64、.NET 10 SDK、NSIS 3 Unicode、Visual Studio / Build Tools 的“使用 C++ 的桌面开发”工作负载及 Windows SDK。脚本自动定位 MSVC、SDK、NSIS 和可再分发的 x64 `vcomp140.dll`。单独构建安装包不需要 7-Zip；生成 Full/Thin 压缩包时需要 `7z`。
 
 默认发布自包含单文件客户端，包含 .NET 运行时、托管程序集、NCNN 和 UI 原生依赖；原生依赖由 .NET 在运行时解出。模型目录与 `vcomp140.dll` 保留在程序旁。安装界面静态链接 C++ 运行库，不依赖 WebView2。目标电脑仍需支持 Vulkan 的显卡驱动。
 
+使用 `-NativeAot` 时，.NET SDK 将应用编译为 x64 本机 EXE。NCNN、Skia、HarfBuzz、ANGLE 和 OpenMP 的 DLL 与 EXE 一起安装，并包含全部模型。两种完整安装包使用同一个应用标识，支持在同一安装目录中升级。
+
 | 产物 | 路径 |
 | --- | --- |
 | Full 发布目录 | `artifacts/publish/win-x64-full/` |
 | Thin 发布目录 | `artifacts/publish/win-x64-thin/` |
+| NativeAOT 完整发布目录 | `artifacts/publish/win-x64-nativeaot/` |
 | 安装包 | `artifacts/installer/X.SuperResolution-Setup-<版本>-win-x64.exe` |
+| NativeAOT 安装包 | `artifacts/installer/X.SuperResolution-Setup-<版本>-win-x64-nativeaot.exe` |
 | 校验文件 | 安装包旁的 `.exe.sha256` |
 | 自动生成内容 | `installer/generated/`，已加入 Git 忽略 |
+| NativeAOT 安装元数据和插件 | `installer/generated/nativeaot/` |
 
 复用已有的 Full 单文件发布目录：
 
 ```powershell
 .\scripts\build-installer.ps1 -SkipPublish
+.\scripts\build-installer.ps1 -NativeAot -SkipPublish
 .\scripts\build-installer.ps1 -SkipFullPublish
 .\scripts\build-installer.ps1 -SkipPublish -PublishDir 'D:\Release\SuperResolution'
 .\scripts\build-installer.ps1 -MakeNsisPath 'D:\Tools\NSIS\makensis.exe'
@@ -37,6 +43,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-installer.ps
 
 ```powershell
 makensis .\installer\X.SuperResolution.nsi
+makensis /DPUBLISH_FLAVOR=NativeAot .\installer\X.SuperResolution.nsi
 makensis /DPUBLISH_DIR=D:\Release\SuperResolution .\installer\X.SuperResolution.nsi
 ```
 
@@ -50,7 +57,7 @@ makensis /DPUBLISH_DIR=D:\Release\SuperResolution .\installer\X.SuperResolution.
 | `Generated.Theme.h` | 从 `WorkbenchColors.axaml` 生成两套主题的 23 个语义颜色 |
 | `build-info.json` | 记录确切安装包路径、版本、单文件／自包含状态、文件数量与大小 |
 
-版本使用发布 EXE 的真实版本，支持 `AssemblyVersion=1.0.*`。打包读取 .NET bundle 清单及内嵌运行配置，检查 x64、自包含、单文件、NCNN 原生库、OpenMP 运行库与模型，不依赖外置 `runtimeconfig.json`。失败会中止打包，避免误用旧 `.nsh` 或 Thin 产物。
+版本取自发布 EXE，支持 `AssemblyVersion=1.0.*`。Full 模式读取 .NET bundle 清单及内嵌运行配置。NativeAOT 模式通过 MSVC 的 `dumpbin /exports` 校验 EXE 的 `DotNetRuntimeDebugHeader` 导出，并检查旁置 DLL 的 PE 架构。两种模式都会校验 x64、OpenMP，以及三个引擎全部内置模型的参数和权重文件。
 
 ## 界面与安装行为
 
@@ -59,19 +66,21 @@ makensis /DPUBLISH_DIR=D:\Release\SuperResolution .\installer\X.SuperResolution.
 - 目录输入框的正常、只读与禁用状态均采用当前主题背景。支持高 DPI、键盘操作和减少动画设置，最小化时暂停装饰动画。
 - 默认安装到 `%LOCALAPPDATA%\Programs\X.SuperResolution`，仅注册当前用户，无需管理员权限，可选择桌面快捷方式。
 - 使用与应用相同的互斥量 `X.Lucifer.SuperResolution`，运行中的客户端或正在写入的另一个安装器会阻止安装／卸载。
-- 原位升级保留原安装位置，依据旧清单清理过期文件。旧安装器没有清单时，只认可已注册且包含主程序与卸载程序的目录，覆盖应用文件后建立新清单。
+- 选择已有安装的目录时，安装器显示“更新”，在原目录覆盖程序文件，并按已有安装清单移除过期的程序文件。已登记的旧版没有清单时，更新会建立新清单。
+- 卸载后可以直接选择原来的非空目录重新安装。浏览器选中的文件夹就是程序的目标目录，名称可以自定义。安装保留 `settings.json`、`output/` 及其他与安装包不同名的文件。
 - 卸载只删除清单内的程序、模型和运行库，清理快捷方式及注册信息；保留原图、`output/`、`settings.json` 和其他用户文件，根目录仅在为空时删除。
 
-## Full / Thin 发布
+## Full、Thin 与 NativeAOT 发布
 
 ```powershell
 .\scripts\publish-win-x64-full.ps1
+.\scripts\publish-win-x64-full.ps1 -NativeAot
 .\scripts\publish-win-x64-thin.ps1
 # 仅发布，不创建 7z
 .\scripts\publish-win-x64-full.ps1 -SkipArchive
 ```
 
-两种模式均为单文件客户端，使用独立输出目录；Full 包含运行时与模型，Thin 需要 .NET 10 x64 Runtime 和所需模型。发布先写入新目录并验证 bundle，成功后将旧目录改名为 `.previous-<ID>` 备份。程序集不裁剪，EXE 内部不重复压缩。
+三种模式分别写入独立目录。Full 包含运行时与模型，Thin 需要 .NET 10 x64 Runtime 和所需模型。两者都使用托管单文件发布。NativeAOT 完整包使用独立的编译缓存，归档名为 `X.SuperResolution-win-x64-nativeaot.7z`。发布成功并通过验证后，旧目录会重命名为 `.previous-<ID>` 备份。
 
 ## 静默安装与卸载
 

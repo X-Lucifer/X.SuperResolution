@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Full','Thin')][string]$Flavor = 'Full',
+    [ValidateSet('Full','Thin','NativeAot')][string]$Flavor = 'Full',
     [string]$Configuration = 'Release',
     [switch]$SkipArchive
 )
@@ -11,7 +11,7 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $publishParent = Join-Path $repoRoot 'artifacts\publish'
 $publishDir = Join-Path $publishParent ('win-x64-' + $Flavor.ToLowerInvariant())
 $stagingDir = $publishDir + '.staging-' + [Guid]::NewGuid().ToString('N')
-$selfContained = $Flavor -eq 'Full'
+$selfContained = $Flavor -ne 'Thin'
 $vcompPath = & (Join-Path $PSScriptRoot 'Resolve-Vcomp140.ps1')
 $sevenZip = $null
 if (-not $SkipArchive) {
@@ -20,17 +20,22 @@ if (-not $SkipArchive) {
     if (-not (Test-Path -LiteralPath $sevenZip)) { throw '7-Zip is required to create release archives.' }
 }
 
-Write-Host "Publishing $Flavor Windows x64 single-file application..."
-& dotnet publish (Join-Path $repoRoot 'X.SuperResolution\X.SuperResolution.csproj') -c $Configuration -r win-x64 --self-contained $selfContained.ToString().ToLowerInvariant() -o $stagingDir '-p:PublishSingleFile=true' '-p:IncludeNativeLibrariesForSelfExtract=true' '-p:EnableCompressionInSingleFile=false' '-p:PublishTrimmed=false' "-p:IncludeModels=$($selfContained.ToString().ToLowerInvariant())" '-p:CopyOutputSymbolsToPublishDirectory=false' '-p:DebugType=None' '-p:DebugSymbols=false' '-p:AvaloniaBuildServicesEnabled=false'
+Write-Host "Publishing $Flavor Windows x64 application..."
+$properties = @("-p:IncludeModels=$($selfContained.ToString().ToLowerInvariant())", '-p:CopyOutputSymbolsToPublishDirectory=false', '-p:DebugType=None', '-p:DebugSymbols=false', '-p:AvaloniaBuildServicesEnabled=false')
+if ($Flavor -eq 'NativeAot') {
+    # Keep the managed restore graph and compiler outputs independent of ILC and its trimming configuration.
+    $properties += @('-p:PublishAot=true', '--artifacts-path', (Join-Path $repoRoot 'artifacts\build-nativeaot'))
+} else {
+    $properties += @('-p:PublishAot=false', '-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:EnableCompressionInSingleFile=false', '-p:PublishTrimmed=false')
+}
+& dotnet publish (Join-Path $repoRoot 'X.SuperResolution\X.SuperResolution.csproj') -c $Configuration -r win-x64 --self-contained $selfContained.ToString().ToLowerInvariant() -o $stagingDir @properties
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)." }
 Copy-Item -LiteralPath $vcompPath -Destination (Join-Path $stagingDir 'vcomp140.dll')
 Get-ChildItem -LiteralPath $stagingDir -File -Recurse | Where-Object { $_.Extension -in @('.pdb','.xml') } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
-. (Join-Path $repoRoot 'installer\Read-SingleFileBundle.ps1')
-$bundle = Read-SingleFileBundle -Executable (Join-Path $stagingDir 'X.SuperResolution.exe')
-if ($bundle.SelfContained -ne $selfContained -or -not $bundle.Files.ContainsKey('libSkiaSharp.dll') -or -not $bundle.Files.ContainsKey('lucifer_ncnn_vulkan.dll')) { throw 'Published bundle does not contain the expected runtime and native dependencies.' }
-if ($selfContained -and -not (Test-Path -LiteralPath (Join-Path $stagingDir 'models\realesrgan-x4plus.bin'))) { throw 'Full publish is missing model files.' }
+. (Join-Path $repoRoot 'installer\Test-WindowsPublish.ps1')
+Test-WindowsPublish -PublishDir $stagingDir -Flavor $Flavor
 
-# Both outputs are fixed children of this repository; keep previous files recoverable.
+# Outputs are fixed children of this repository; keep previous files recoverable.
 $parentFull = [IO.Path]::GetFullPath($publishParent).TrimEnd('\') + '\'
 foreach ($candidate in @($publishDir, $stagingDir)) {
     if (-not [IO.Path]::GetFullPath($candidate).StartsWith($parentFull, [StringComparison]::OrdinalIgnoreCase)) { throw 'Publish path escaped artifacts/publish.' }

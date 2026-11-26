@@ -82,7 +82,7 @@
                 </StackPanel>
 
                 <!-- The list owns its scroll viewport so only visible task rows are realized. -->
-                <ListBox Classes="TaskQueue" Margin="16" ItemsSource="{Binding TaskList}"
+                <ListBox Classes="TaskQueue" Margin="20,16" ItemsSource="{Binding TaskList}"
                          IsVisible="{Binding HasTasks}"
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -127,7 +127,7 @@
                 </ListBox>
             </Grid>
 
-            <Border Grid.Row="2" Padding="16" BorderBrush="{DynamicResource BorderBrush}"
+            <Border Grid.Row="2" Padding="20,16" BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="0,1,0,0">
                 <StackPanel Spacing="12">
                     <TextBlock Text="{DynamicResource SupportedFiles}" Classes="Tertiary" FontSize="10"

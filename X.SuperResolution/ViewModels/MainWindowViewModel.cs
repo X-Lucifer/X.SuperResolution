@@ -12,6 +12,7 @@ using X.SuperResolution.Engine;
 using X.SuperResolution.Model;
 using X.SuperResolution.Services;
 using static X.SuperResolution.Engine.NcnnTaskState;
+using static X.SuperResolution.Services.LocalizationService;
 using TaskItem = X.SuperResolution.Model.TaskItem;
 
 // ReSharper disable InconsistentNaming
@@ -22,16 +23,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public static string Copyright { get; } = typeof(MainWindowViewModel).Assembly
         .GetCustomAttribute<AssemblyCopyrightAttribute>()?.Copyright ?? string.Empty;
 
-    private TaskItem _current_processing_task;
-    private NcnnImageProcessor _processor;
-    private NcnnImageProcessingTask _current_native_task;
     private readonly StringBuilder _log_builder = new();
     private bool _log_refresh_pending;
-    private readonly Lock _progress_lock = new();
-    private long _last_progress_tick;
-    private object _last_progress_sender;
-    private NcnnTaskState? _last_received_native_state;
-    private NcnnTaskState? _last_native_state;
     private readonly SettingsService _settingsService;
     private readonly DispatcherTimer _processing_timer;
 
@@ -51,6 +44,8 @@ public partial class MainWindowViewModel : ViewModelBase
         public string TileSize { get; init; }
         public string OutputFormat { get; init; }
         public string OutputDirectory { get; set; }
+        public string OutputSuffix { get; init; }
+        public int MaxConcurrentTasks { get; init; }
         public string GpuId { get; init; }
         public int TtaMode { get; init; }
     }
@@ -64,15 +59,16 @@ public partial class MainWindowViewModel : ViewModelBase
     public MainWindowViewModel(SettingsService settings_service)
     {
         _settingsService = settings_service;
-        CurrentLang = GetDefaultLanguage(_settingsService.Current.Language);
-        OutputDirectory = _settingsService.Current.OutputDirectory;
-        ResetEngineSelections(CurrentEngine);
+        LoadPreferences(_settingsService.Current);
         _processing_timer = new DispatcherTimer
         {
             Interval = TimeSpan.FromSeconds(1)
         };
         _processing_timer.Tick += OnProcessingTimerTick;
     }
+
+    private static readonly string[] WaifuUpscaleFactors = ["2", "4", "8", "16", "32"];
+    private static readonly string[] FixedFourTimes = ["4"];
 
     /// <summary>
     /// 引擎选项
@@ -87,27 +83,16 @@ public partial class MainWindowViewModel : ViewModelBase
                     {
                         { 0, "0" }, { 1, "1" }, { 2, "2" }, { 3, "3" }
                     },
-                    scales = new Dictionary<int, string>
-                    {
-                        { 0, "1" }, { 1, "2" }, { 2, "4" }, { 3, "8" }, { 4, "16" }, { 5, "32" }
-                    },
+                    scales = ["1", .. WaifuUpscaleFactors],
                     model_paths = new Dictionary<int, string>
                     {
                         { 0, "models-cunet" },
                         { 1, "models-upconv_7_photo" },
                         { 2, "models-upconv_7_anime_style_art_rgb" }
                     },
-                    output_formats = new Dictionary<int, string>
-                    {
-                        { 0, "png" }, { 1, "jpg" }, { 2, "webp" }
-                    },
                     tile_sizes = new Dictionary<int, string>
                     {
                         { 0, "0" }, { 1, "32" }, { 2, "64" }, { 3, "128" }, { 4, "256" }, { 5, "512" }
-                    },
-                    thread_counts = new Dictionary<int, string>
-                    {
-                        { 0, "1:2:2" }, { 1, "2:2:2" }, { 2, "2:4:2" }, { 3, "4:4:4" }
                     }
                 }
             },
@@ -118,32 +103,15 @@ public partial class MainWindowViewModel : ViewModelBase
                     {
                         { 0, "0" }
                     },
-                    scales = new Dictionary<int, string>
-                    {
-                        { 0, "2" }, { 1, "3" }, { 2, "4" }
-                    },
+                    scales = ["2", "3", "4"],
                     model_paths = new Dictionary<int, string>
                     {
                         { 0, "models" }
                     },
-                    model_names = new Dictionary<int, string>
-                    {
-                        { 0, "realesr-animevideov3" },
-                        { 1, "realesrgan-x4plus" },
-                        { 2, "realesrgan-x4plus-anime" },
-                        { 3, "realesrnet-x4plus" }
-                    },
-                    output_formats = new Dictionary<int, string>
-                    {
-                        { 0, "png" }, { 1, "jpg" }, { 2, "webp" }
-                    },
+                    model_names = GetRealEsrganModelNames(),
                     tile_sizes = new Dictionary<int, string>
                     {
                         { 0, "0" }, { 1, "32" }, { 2, "64" }, { 3, "128" }, { 4, "256" }, { 5, "512" }
-                    },
-                    thread_counts = new Dictionary<int, string>
-                    {
-                        { 0, "1:2:2" }, { 1, "2:2:2" }, { 2, "2:4:2" }, { 3, "4:4:4" }
                     }
                 }
             },
@@ -155,29 +123,36 @@ public partial class MainWindowViewModel : ViewModelBase
                         { 0, "0" }, { 1, "1" }, { 2, "2" }, { 3, "3" }, { 4, "4" },
                         { 5, "5" }, { 6, "6" }, { 7, "7" }, { 8, "8" }, { 9, "9" }, { 10, "10" }
                     },
-                    scales = new Dictionary<int, string>
-                    {
-                        { 0, "2" }, { 1, "3" }, { 2, "4" }
-                    },
+                    scales = ["2", "3", "4"],
                     model_paths = new Dictionary<int, string>
                     {
                         { 0, "models-srmd" }
                     },
-                    output_formats = new Dictionary<int, string>
-                    {
-                        { 0, "png" }, { 1, "jpg" }, { 2, "webp" }
-                    },
                     tile_sizes = new Dictionary<int, string>
                     {
                         { 0, "0" }, { 1, "32" }, { 2, "64" }, { 3, "128" }, { 4, "256" }, { 5, "512" }
-                    },
-                    thread_counts = new Dictionary<int, string>
-                    {
-                        { 0, "1:2:2" }, { 1, "2:2:2" }, { 2, "2:4:2" }, { 3, "4:4:4" }
                     }
                 }
             }
         }.ToFrozenDictionary();
+
+    private static Dictionary<int, string> GetRealEsrganModelNames()
+    {
+        var names = new Dictionary<int, string>
+        {
+            [0] = "realesr-animevideov3",
+            [1] = "realesrgan-x4plus",
+            [2] = "realesrgan-x4plus-anime"
+        };
+        const string optionalModel = "realesrnet-x4plus";
+        var stem = Path.Combine(AppContext.BaseDirectory, "models", optionalModel);
+        if (File.Exists(stem + ".param") && File.Exists(stem + ".bin"))
+        {
+            names.Add(names.Count, optionalModel);
+        }
+
+        return names;
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsWaifu2x))]
@@ -186,12 +161,11 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(EngineSelectionIndex))]
     [NotifyPropertyChangedFor(nameof(HasModelNameOption))]
     [NotifyPropertyChangedFor(nameof(CurrentEngineOption))]
+    [NotifyPropertyChangedFor(nameof(AvailableScales))]
     [NotifyPropertyChangedFor(nameof(CurrentSelectedModelNameIndex))]
     [NotifyPropertyChangedFor(nameof(CurrentSelectedModelPathIndex))]
     [NotifyPropertyChangedFor(nameof(CurrentSelectedNoiseLevelIndex))]
-    [NotifyPropertyChangedFor(nameof(CurrentSelectedOutputFormatIndex))]
     [NotifyPropertyChangedFor(nameof(CurrentSelectedTileSizeIndex))]
-    [NotifyPropertyChangedFor(nameof(CurrentSelectedThreadCountIndex))]
     private EngineType currentEngine = EngineType.waifu2x;
 
     public bool IsWaifu2x => CurrentEngine == EngineType.waifu2x;
@@ -218,17 +192,53 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private int currentSelectedModelPathIndex;
 
+    public string[] AvailableScales => GetModelScales(CurrentSelectedModelPathIndex, CurrentSelectedModelNameIndex);
+
+    private string[] GetModelScales(int pathIndex, int nameIndex)
+    {
+        var option = CurrentEngineOption;
+        if (IsWaifu2x && option.model_paths.GetValueOrDefault(pathIndex)?.StartsWith("models-upconv_", StringComparison.Ordinal) == true)
+        {
+            return WaifuUpscaleFactors;
+        }
+
+        // The x4plus networks always generate a 4x tensor. Smaller native output buffers crop the image.
+        if (IsRealESRGAN && option.model_names.GetValueOrDefault(nameIndex) is string model && model != "realesr-animevideov3")
+        {
+            return FixedFourTimes;
+        }
+
+        return option.scales;
+    }
+
+    partial void OnCurrentSelectedModelPathIndexChanged(int oldValue, int newValue)
+    {
+        UpdateScaleSelection(GetModelScales(oldValue, CurrentSelectedModelNameIndex));
+    }
+
+    partial void OnCurrentSelectedModelNameIndexChanged(int oldValue, int newValue)
+    {
+        UpdateScaleSelection(GetModelScales(CurrentSelectedModelPathIndex, oldValue));
+    }
+
+    private void UpdateScaleSelection(string[] previous)
+    {
+        var current = AvailableScales;
+        if (ReferenceEquals(previous, current))
+        {
+            return;
+        }
+
+        var factor = previous.ElementAtOrDefault(CurrentSelectedScaleIndex);
+        OnPropertyChanged(nameof(AvailableScales));
+        CurrentSelectedScaleIndex = Math.Max(0, Array.IndexOf(current, factor));
+    }
+
     [ObservableProperty]
     private int currentSelectedModelNameIndex;
 
     [ObservableProperty]
-    private int currentSelectedOutputFormatIndex;
-
-    [ObservableProperty]
     private int currentSelectedTileSizeIndex;
-
-    [ObservableProperty]
-    private int currentSelectedThreadCountIndex;
 
     [ObservableProperty]
     private int selectedGpuIndex;
@@ -240,6 +250,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private string outputDirectory = AppContext.BaseDirectory;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InterfaceLanguageIndex))]
     private string currentLang = "zh-CN";
 
     public EngineOption CurrentEngineOption => _engine_options[CurrentEngine];
@@ -287,7 +298,7 @@ public partial class MainWindowViewModel : ViewModelBase
         get { return !IsProcessing && TaskList.Any(task => !IsTaskCompleted(task)); }
     }
 
-    public bool CanCancelTask => IsProcessing && _current_task_cts != null;
+    public bool CanCancelTask => IsProcessing && !_stop_requested && _current_task_cts != null;
 
     public bool CanClearTask => !IsProcessing && TaskList.Count > 0;
 
@@ -297,6 +308,11 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void ChangeEngine(EngineType type)
     {
+        if (CurrentEngine == type)
+        {
+            return;
+        }
+
         CurrentEngine = type;
         ResetEngineSelections(type);
     }
@@ -315,14 +331,10 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         var option = _engine_options[type];
         CurrentSelectedNoiseLevelIndex = GetDefaultSelectionIndex(option.noise_levels);
-        CurrentSelectedScaleIndex = GetDefaultSelectionIndex(
-            option.scales,
-            type == EngineType.RealESRGAN ? 2 : 0);
         CurrentSelectedModelPathIndex = GetDefaultSelectionIndex(option.model_paths);
         CurrentSelectedModelNameIndex = GetDefaultSelectionIndex(option.model_names);
-        CurrentSelectedOutputFormatIndex = GetDefaultSelectionIndex(option.output_formats);
+        CurrentSelectedScaleIndex = type == EngineType.RealESRGAN ? 2 : 0;
         CurrentSelectedTileSizeIndex = GetDefaultSelectionIndex(option.tile_sizes);
-        CurrentSelectedThreadCountIndex = GetDefaultSelectionIndex(option.thread_counts);
     }
 
     private static int GetDefaultSelectionIndex(
@@ -360,7 +372,7 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 const long maxFileSize = 50L * 1024 * 1024;
                 var tasks = new List<TaskItem>(selected_files.Length);
-                var messages = new List<string>();
+                var messages = new List<(string Key, object[] Args)>();
                 foreach (var item in selected_files)
                 {
                     token.ThrowIfCancellationRequested();
@@ -369,7 +381,7 @@ public partial class MainWindowViewModel : ViewModelBase
                         var file_size = new FileInfo(item.Path).Length;
                         if (file_size > maxFileSize)
                         {
-                            messages.Add($"[提示] 跳过超过 50MB 的文件: {item.Name}");
+                            messages.Add(("LogFileTooLarge", [item.Name]));
                             continue;
                         }
 
@@ -383,7 +395,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        messages.Add($"[错误] 无法读取文件: {item.Name} ({ex.Message})");
+                        messages.Add(("LogFileReadFailed", [item.Name, ex.Message]));
                     }
                 }
 
@@ -392,7 +404,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
             foreach (var message in imported.Messages)
             {
-                AppendLog(message);
+                AppendLog(Text(message.Key, message.Args));
             }
 
             if (imported.Tasks.Count > 0)
@@ -401,14 +413,17 @@ public partial class MainWindowViewModel : ViewModelBase
                 // OrderBy is stable and preserves the existing task objects/states.
                 TaskList = new ObservableCollection<TaskItem>(
                     TaskList.Concat(imported.Tasks).OrderBy(task => task.FileSize));
-                AppendLog($"已添加 {imported.Tasks.Count} 个文件");
+                AppendLog(Text("LogFilesAdded", imported.Tasks.Count));
             }
 
             NotifyTaskControlStateChanged();
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
         catch (Exception ex)
         {
-            AppendLog($"[错误] 选择文件失败: {ex.Message}");
+            AppendLog(Text("LogPickFailed", ex.Message));
         }
     }
 
@@ -436,12 +451,11 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             OutputDirectory = path;
-            _settingsService.SetOutputDirectory(OutputDirectory);
-            AppendLog($"输出目录已设置: {OutputDirectory}");
+            AppendLog(Text("LogOutputSet", OutputDirectory));
         }
         catch (Exception ex)
         {
-            AppendLog($"[错误] 选择输出目录失败: {ex.Message}");
+            AppendLog(Text("LogFolderPickFailed", ex.Message));
         }
     }
 
@@ -461,26 +475,26 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             if (string.IsNullOrWhiteSpace(OutputDirectory))
             {
-                AppendLog("[错误] 无法打开输出目录：目录不能为空");
+                AppendLog(Text("LogMissingOutput"));
                 return;
             }
 
             var path = Path.GetFullPath(OutputDirectory);
             if (launcher == null)
             {
-                AppendLog("[错误] 无法打开输出目录：系统文件管理器服务不可用");
+                AppendLog(Text("LogMissingLauncher"));
                 return;
             }
 
             var directory = await Task.Run(() => Directory.CreateDirectory(path));
             if (!await launcher.LaunchDirectoryInfoAsync(directory))
             {
-                AppendLog($"[错误] 系统未能打开输出目录: {path}");
+                AppendLog(Text("LogFolderNotOpened", path));
             }
         }
         catch (Exception ex)
         {
-            AppendLog($"[错误] 打开输出目录失败: {ex.Message}");
+            AppendLog(Text("LogFolderOpenFailed", ex.Message));
         }
     }
 
@@ -491,194 +505,18 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        CurrentLang = language;
-        _settingsService.SetLanguage(language);
-    }
-
-    public string CurrentTheme => _settingsService.Current.Theme;
-
-    public void ChangeTheme(string theme)
-    {
-        _settingsService.SetTheme(theme);
-    }
-
-    /// <summary>
-    /// 开始处理任务
-    /// </summary>
-    [RelayCommand(CanExecute = nameof(CanStartTask))]
-    private async Task StartTask(CancellationToken token)
-    {
-        if (!CanStartTask)
+        var selected = GetDefaultLanguage(language);
+        if (CurrentLang == selected)
         {
             return;
         }
 
-        var settings = CreateProcessingSettings();
-        if (!ValidateProcessingSettings(settings))
-        {
-            return;
-        }
-
-        var pending_tasks = TaskList
-            .Where(task => !IsTaskCompleted(task))
-            .OrderBy(task => task.FileSize)
-            .ToList();
-        if (pending_tasks.Count == 0)
-        {
-            AppendLog("没有需要处理的任务");
-            NotifyTaskControlStateChanged();
-            return;
-        }
-
-        foreach (var task in pending_tasks)
-        {
-            task.ResetTiming();
-        }
-
-        StartBatchTiming(DateTime.Now);
-        IsProcessing = true;
-        _stop_requested = false;
-        _current_task_cts = CancellationTokenSource.CreateLinkedTokenSource(token);
-        NotifyTaskControlStateChanged();
-
-        AppendLog("----- 开始处理 -----");
-        var completed_count = 0;
-
-        try
-        {
-            var version = await Task.Run(() =>
-            {
-                EnsureProcessor();
-                return NcnnImageProcessor.GetVersion();
-            }, _current_task_cts.Token);
-            AppendLog($"引擎已初始化: lucifer_ncnn_vulkan: {version}");
-
-            foreach (var task in pending_tasks.Where(task => TaskList.Contains(task)))
-            {
-                if (_current_task_cts.IsCancellationRequested)
-                {
-                    break;
-                }
-
-                task.Status = "处理中...";
-                task.Progress = 0;
-                task.StartTiming(DateTime.Now);
-                _current_processing_task = task;
-                _last_native_state = null;
-                NotifyTaskControlStateChanged();
-
-                AppendLog($"开始处理: {task.Name}");
-
-                try
-                {
-                    var result = await ProcessCurrentTaskAsync(task, settings, _current_task_cts.Token);
-
-                    if (result == Completed)
-                    {
-                        completed_count++;
-                        task.Progress = 100;
-                        task.Status = "完成";
-                        AppendLog($"完成: {task.Name}");
-                    }
-                    else if (result == Cancelled)
-                    {
-                        task.Status = _stop_requested ? "已停止" : "已取消";
-                        AppendLog(_stop_requested ? $"已停止: {task.Name}" : $"已取消: {task.Name}");
-                        break;
-                    }
-                    else
-                    {
-                        task.Status = "失败";
-                        AppendLog($"[错误] 处理失败: {task.Name} (state={result})");
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                    _current_native_task?.Cancel();
-                    task.Status = _stop_requested ? "已停止" : "已取消";
-                    AppendLog(_stop_requested ? $"已停止: {task.Name}" : $"已取消: {task.Name}");
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    task.Status = "失败";
-                    AppendLog($"[错误] 处理失败: {task.Name} ({ex.Message})");
-                }
-                finally
-                {
-                    task.StopTiming(DateTime.Now);
-                    _current_processing_task = null;
-                    _current_native_task = null;
-                    NotifyTaskControlStateChanged();
-                }
-            }
-        }
-        catch (OperationCanceledException) when (_current_task_cts.IsCancellationRequested)
-        {
-            AppendLog(_stop_requested ? "已停止当前队列" : "已取消当前队列");
-        }
-        catch (Exception ex)
-        {
-            AppendLog($"[错误] {ex.Message}");
-        }
-        finally
-        {
-            _current_processing_task = null;
-            _current_native_task = null;
-            _current_task_cts?.Dispose();
-            _current_task_cts = null;
-
-            if (_stop_requested)
-            {
-                MarkUnfinishedTasksStopped();
-            }
-
-            StopBatchTiming(DateTime.Now);
-            IsProcessing = false;
-            NotifyTaskControlStateChanged();
-            var completion = completed_count == pending_tasks.Count
-                ? $"本批次已全部完成（{completed_count} 张）"
-                : completed_count > 0
-                    ? $"本批次部分完成（{completed_count}/{pending_tasks.Count} 张）"
-                    : "本批次未完成任何图片";
-            AppendLog($"{completion}，输出目录: {settings.OutputDirectory}");
-            AppendLog("----- 处理结束 -----");
-        }
+        ApplyLanguage(selected);
+        CurrentLang = selected;
+        RefreshTaskLanguage();
+        SavePreferences(_settingsService.Current with { Language = CurrentLang });
     }
 
-    /// <summary>
-    /// 取消当前处理队列
-    /// </summary>
-    [RelayCommand(CanExecute = nameof(CanCancelTask))]
-    private void CancelTask()
-    {
-        if (!CanCancelTask)
-        {
-            return;
-        }
-
-        try
-        {
-            _stop_requested = true;
-            MarkUnfinishedTasksStopped(_current_processing_task);
-            _current_task_cts?.Cancel();
-            _current_native_task?.Cancel();
-            if (_current_processing_task != null)
-            {
-                _current_processing_task.Status = "正在停止";
-            }
-
-            AppendLog("已请求停止当前队列");
-        }
-        catch (Exception ex)
-        {
-            AppendLog($"[错误] 停止失败: {ex.Message}");
-        }
-        finally
-        {
-            NotifyTaskControlStateChanged();
-        }
-    }
 
     /// <summary>
     /// 清空任务列表
@@ -693,7 +531,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         TaskList.Clear();
         ResetBatchTiming();
-        AppendLog("已清空任务列表");
+        AppendLog(Text("QueueCleared"));
         NotifyTaskControlStateChanged();
     }
 
@@ -714,55 +552,20 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void RemoveTask(TaskItem task)
     {
-        if (_current_processing_task == task)
+        if (task == null)
         {
-            AppendLog($"[提示] 无法移除正在执行的任务: {task.Name}");
+            return;
+        }
+
+        if (_active_tasks.Contains(task))
+        {
+            AppendLog(Text("QueueCannotRemove", task.Name));
             return;
         }
 
         TaskList.Remove(task);
-        AppendLog($"已移除: {task.Name}");
+        AppendLog(Text("QueueRemoved", task.Name));
         NotifyTaskControlStateChanged();
-    }
-
-    private async Task<NcnnTaskState> ProcessCurrentTaskAsync(
-        TaskItem task,
-        ProcessingSettings settings,
-        CancellationToken cancellation_token)
-    {
-        var native_task = await Task.Run(() =>
-        {
-            cancellation_token.ThrowIfCancellationRequested();
-            var input_path = task.Path;
-            var output_dir = settings.OutputDirectory;
-            Directory.CreateDirectory(output_dir);
-
-            var file_name = Path.GetFileNameWithoutExtension(input_path);
-            var extension = settings.OutputFormat;
-            var output_path = Path.Combine(output_dir, $"{file_name}_out.{extension}");
-
-            // 如果输出文件已存在则先删除
-            if (File.Exists(output_path))
-            {
-                File.Delete(output_path);
-            }
-
-            var config = CreateNativeTaskConfig(input_path, output_path, settings);
-            return EnsureProcessor().CreateTask(config);
-        }, cancellation_token);
-
-        try
-        {
-            _current_native_task = native_task;
-            native_task.ProgressChanged += OnNativeProgress;
-            NotifyTaskControlStateChanged();
-            return await Task.Run(() => native_task.StartAndWaitAsync(cancellation_token), cancellation_token);
-        }
-        finally
-        {
-            native_task.ProgressChanged -= OnNativeProgress;
-            await native_task.DisposeAsync();
-        }
     }
 
     private ProcessingSettings CreateProcessingSettings()
@@ -777,10 +580,12 @@ public partial class MainWindowViewModel : ViewModelBase
             ModelPath = ResolveModelPath(model_path),
             ModelName = GetCurrentValue(option.model_names, CurrentSelectedModelNameIndex),
             NoiseLevel = GetCurrentValue(option.noise_levels, CurrentSelectedNoiseLevelIndex),
-            Scale = GetCurrentValue(option.scales, CurrentSelectedScaleIndex),
-            ThreadCount = GetCurrentValue(option.thread_counts, CurrentSelectedThreadCountIndex, "1:2:2"),
+            Scale = AvailableScales.ElementAtOrDefault(CurrentSelectedScaleIndex) ?? AvailableScales[0],
+            ThreadCount = ThreadCount,
             TileSize = GetCurrentValue(option.tile_sizes, CurrentSelectedTileSizeIndex, "0"),
-            OutputFormat = GetCurrentValue(option.output_formats, CurrentSelectedOutputFormatIndex, "png"),
+            OutputFormat = OutputFormat,
+            OutputSuffix = OutputSuffix,
+            MaxConcurrentTasks = Math.Clamp(MaxConcurrentTasks, 1, 4),
             OutputDirectory = OutputDirectory,
             GpuId = gpu_id,
             TtaMode = TtaMode ? 1 : 0
@@ -789,31 +594,28 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private bool ValidateProcessingSettings(ProcessingSettings settings)
     {
-        if (string.IsNullOrWhiteSpace(settings.ModelPath) || !Directory.Exists(settings.ModelPath))
+        if (!AppSettings.IsValidOutputSuffix(settings.OutputSuffix))
         {
-            AppendLog($"[错误] 模型目录不存在: {settings.ModelPath}");
+            AppendLog(Text("InvalidOutputSuffix"));
             return false;
         }
 
-        if (settings.Engine == EngineType.RealESRGAN)
+        if (string.IsNullOrWhiteSpace(settings.ModelPath) || !Directory.Exists(settings.ModelPath))
         {
-            var (param_path, bin_path) = GetRealESRGANModelFiles(settings);
-            if (!File.Exists(param_path) || !File.Exists(bin_path))
-            {
-                AppendLog($"[错误] Real-ESRGAN 模型文件不存在: {Path.GetFileName(param_path)} / {Path.GetFileName(bin_path)}");
-                AppendLog($"[错误] 模型目录: {settings.ModelPath}");
-                return false;
-            }
+            AppendLog(Text("QueueModelDirectoryMissing", settings.ModelPath));
+            return false;
         }
-        else if (!Directory.EnumerateFiles(settings.ModelPath, "*.param").Any())
+
+        var (param_path, bin_path) = GetRequiredModelFiles(settings);
+        if (!File.Exists(param_path) || !File.Exists(bin_path))
         {
-            AppendLog($"[错误] 模型目录中没有 .param 文件: {settings.ModelPath}");
+            AppendLog(Text("QueueModelFilesMissing", param_path, bin_path));
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(settings.OutputDirectory))
         {
-            AppendLog("[错误] 输出目录不能为空");
+            AppendLog(Text("QueueEmptyDirectory"));
             return false;
         }
 
@@ -826,26 +628,28 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            AppendLog($"[错误] 输出目录不可用: {settings.OutputDirectory} ({ex.Message})");
+            AppendLog(Text("QueueInvalidDirectory", settings.OutputDirectory, ex.Message));
             return false;
         }
 
         return true;
     }
 
-    private static (string ParamPath, string BinPath) GetRealESRGANModelFiles(ProcessingSettings settings)
+    private static (string ParamPath, string BinPath) GetRequiredModelFiles(ProcessingSettings settings)
     {
-        var model_name = string.IsNullOrWhiteSpace(settings.ModelName)
-            ? "realesr-animevideov3"
-            : settings.ModelName;
-        var scale = ParseInt(settings.Scale, 4);
-        var file_stem = model_name == "realesr-animevideov3"
-            ? $"{model_name}-x{scale}"
-            : model_name;
-
-        return (
-            Path.Combine(settings.ModelPath, $"{file_stem}.param"),
-            Path.Combine(settings.ModelPath, $"{file_stem}.bin"));
+        var name = settings.Engine switch
+        {
+            EngineType.waifu2x when settings.NoiseLevel == "-1" => "scale2.0x_model",
+            EngineType.waifu2x when settings.Scale == "1" => $"noise{settings.NoiseLevel}_model",
+            EngineType.waifu2x => $"noise{settings.NoiseLevel}_scale2.0x_model",
+            EngineType.srmd when settings.NoiseLevel == "-1" => $"srmdnf_x{settings.Scale}",
+            EngineType.srmd => $"srmd_x{settings.Scale}",
+            _ when string.IsNullOrEmpty(settings.ModelName) || settings.ModelName == "realesr-animevideov3"
+                => $"realesr-animevideov3-x{settings.Scale}",
+            _ => settings.ModelName
+        };
+        var stem = Path.Combine(settings.ModelPath, name);
+        return (stem + ".param", stem + ".bin");
     }
 
     private static string ResolveModelPath(string model_path)
@@ -877,11 +681,6 @@ public partial class MainWindowViewModel : ViewModelBase
             TtaMode = settings.TtaMode,
             Verbose = 0
         };
-    }
-
-    private NcnnImageProcessor EnsureProcessor()
-    {
-        return _processor ??= new NcnnImageProcessor();
     }
 
     private void StartBatchTiming(DateTime start_time)
@@ -927,48 +726,10 @@ public partial class MainWindowViewModel : ViewModelBase
             BatchElapsedText = FormatElapsed(end_time - _batch_start_time.Value);
         }
 
-        _current_processing_task?.UpdateElapsed(now);
-    }
-
-    private void OnNativeProgress(object sender, NcnnProgressChangedEventArgs e)
-    {
-        lock (_progress_lock)
+        foreach (var task in _active_tasks)
         {
-            var now = Environment.TickCount64;
-            var state_changed = !ReferenceEquals(_last_progress_sender, sender) || _last_received_native_state != e.State;
-            if (!state_changed && e.State is not (Completed or Cancelled or Failed) && now - _last_progress_tick < 50)
-            {
-                return;
-            }
-
-            _last_progress_sender = sender;
-            _last_received_native_state = e.State;
-            _last_progress_tick = now;
+            task.UpdateElapsed(now);
         }
-
-        Dispatcher.UIThread.Post(() =>
-        {
-            var current_task = _current_processing_task;
-            // A callback already queued when the native task finished must never
-            // update the next image in the batch.
-            if (current_task == null || !ReferenceEquals(sender, _current_native_task))
-            {
-                return;
-            }
-
-            current_task.Progress = CalculateDisplayProgress(e);
-            current_task.Status = _stop_requested && e.State == Cancelled
-                ? "已停止"
-                : ToTaskStatus(e.State);
-
-            var native_state_changed = _last_native_state != e.State;
-            if (native_state_changed)
-            {
-                _last_native_state = e.State;
-                AppendLog($"引擎状态: {ToTaskStatus(e.State)}");
-                NotifyTaskControlStateChanged();
-            }
-        });
     }
 
     private static NcnnEngineType ToNativeEngine(EngineType engine)
@@ -1003,21 +764,6 @@ public partial class MainWindowViewModel : ViewModelBase
         };
     }
 
-    private static string ToTaskStatus(NcnnTaskState state)
-    {
-        return state switch
-        {
-            Loading => "加载中",
-            Processing => "处理中",
-            Saving => "保存中",
-            Completed => "已完成",
-            Cancelled => "已取消",
-            Paused => "已暂停",
-            Failed => "失败",
-            _ => "等待中"
-        };
-    }
-
     private static (int Load, int Proc, int Save) ParseThreadCount(string value)
     {
         var parts = (value ?? string.Empty).Split(':', StringSplitOptions.RemoveEmptyEntries);
@@ -1040,19 +786,6 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         return $"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
-    }
-
-    private static bool IsTaskCompleted(TaskItem task)
-    {
-        return task.Progress >= 100 || task.Status == "完成";
-    }
-
-    private void MarkUnfinishedTasksStopped(TaskItem current_task = null)
-    {
-        foreach (var task in TaskList.Where(task => !IsTaskCompleted(task)))
-        {
-            task.Status = ReferenceEquals(task, current_task) ? "正在停止" : "已停止";
-        }
     }
 
     private void NotifyTaskControlStateChanged()
@@ -1098,11 +831,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
         var files = await provider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "选择图片文件",
+            Title = Text("OpenFile"),
             AllowMultiple = true,
             FileTypeFilter =
             [
-                new FilePickerFileType("Image") { Patterns = ["*.jpg", "*.jpeg", "*.png", "*.webp"] },
+                new FilePickerFileType(Text("ImageFiles")) { Patterns = ["*.jpg", "*.jpeg", "*.png", "*.webp"] },
                 new FilePickerFileType(".jpg") { Patterns = ["*.jpg", "*.jpeg"] },
                 new FilePickerFileType(".png") { Patterns = ["*.png"] },
                 new FilePickerFileType(".webp") { Patterns = ["*.webp"] }
@@ -1126,7 +859,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         var folders = await provider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "选择输出目录",
+            Title = Text("ChooseOutputDirectory"),
             AllowMultiple = false,
             SuggestedStartLocation = suggested_folder
         });

@@ -1,6 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [string]$NsisDir = (Join-Path ${env:ProgramFiles(x86)} 'NSIS'),
+    [string]$OutputDir = (Join-Path $PSScriptRoot 'generated'),
     [switch]$Preview
 )
 
@@ -15,7 +16,7 @@ $sdkRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10'
 $sdk = Get-ChildItem -LiteralPath (Join-Path $sdkRoot 'Lib') -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'um\x86\gdiplus.lib') } | Sort-Object Name -Descending | Select-Object -First 1
 if (-not $sdk) { throw 'Windows 10/11 SDK with x86 libraries is required.' }
 $compiler = Join-Path $toolset.FullName 'bin\Hostx64\x86\cl.exe'
-$output = Join-Path $PSScriptRoot 'generated'
+$output = [IO.Path]::GetFullPath($OutputDir)
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $source = Join-Path $PSScriptRoot 'native\InstallerSkin.cpp'
 $destination = Join-Path $output $(if ($Preview) { 'InstallerSkinPreview.exe' } else { 'InstallerSkin.dll' })

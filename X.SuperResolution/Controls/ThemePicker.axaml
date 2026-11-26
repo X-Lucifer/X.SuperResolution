@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="X.SuperResolution.Controls.ThemePicker">
+    <StackPanel Spacing="8">
+        <TextBlock Classes="SectionTitle" Text="{DynamicResource ThemePickerTitle}" />
+        <TextBlock Classes="Muted" FontSize="12" TextWrapping="Wrap" Text="{DynamicResource ThemePickerHint}" />
+        <ListBox x:Name="Choices" Padding="0" Margin="0,4,0,0" Background="Transparent" BorderThickness="0"
+                 AutomationProperties.Name="{DynamicResource ThemePickerTitle}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 ScrollViewer.VerticalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Columns="2" ColumnSpacing="8" RowSpacing="6" />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                    <Setter Property="Padding" Value="10,6" />
+                    <Setter Property="MinHeight" Value="42" />
+                    <Setter Property="CornerRadius" Value="8" />
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                    <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                    <Setter Property="Template">
+                        <ControlTemplate>
+                            <Border Padding="{TemplateBinding Padding}" CornerRadius="{TemplateBinding CornerRadius}"
+                                    BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}"
+                                    Background="{TemplateBinding Background}">
+                                <Grid ColumnDefinitions="36,*,12" ColumnSpacing="8" VerticalAlignment="Center">
+                                    <Border ClipToBounds="True" CornerRadius="4" Height="22"
+                                            Background="{DynamicResource PreviewCanvas}"
+                                            BorderThickness="1" BorderBrush="{DynamicResource BorderStrongBrush}">
+                                        <Grid ColumnDefinitions="8,*">
+                                            <Border Background="{DynamicResource PreviewSidebar}" />
+                                            <Border Grid.Column="1" Margin="3" CornerRadius="2"
+                                                    Background="{DynamicResource PreviewSurface}">
+                                                <Border Height="3" Margin="3,0" CornerRadius="1"
+                                                        Background="{DynamicResource PreviewAccent}" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="{TemplateBinding Content}" FontSize="12"
+                                               TextWrapping="Wrap"
+                                               VerticalAlignment="Center" />
+                                    <PathIcon Grid.Column="2" Name="SelectedMark" Width="12" Height="12"
+                                              Foreground="{DynamicResource AccentTextBrush}"
+                                              Data="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
+                                </Grid>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter>
+                </Style>
+                <Style Selector="ListBoxItem:pointerover">
+                    <Setter Property="Background" Value="{DynamicResource HoverSurfaceBrush}" />
+                </Style>
+                <Style Selector="ListBoxItem:selected">
+                    <Setter Property="Background" Value="{DynamicResource SelectionSurfaceBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
+                </Style>
+                <Style Selector="ListBoxItem:focus-visible">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentTextBrush}" />
+                </Style>
+                <Style Selector="ListBoxItem /template/ PathIcon#SelectedMark">
+                    <Setter Property="IsVisible" Value="False" />
+                </Style>
+                <Style Selector="ListBoxItem:selected /template/ PathIcon#SelectedMark">
+                    <Setter Property="IsVisible" Value="True" />
+                </Style>
+            </ListBox.Styles>
+        </ListBox>
+    </StackPanel>
+</UserControl>

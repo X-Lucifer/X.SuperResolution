@@ -4,87 +4,56 @@ namespace X.SuperResolution.Services;
 
 public sealed class SettingsService
 {
-    private static readonly JsonSerializerOptions _json_options = new()
-    {
-        WriteIndented = true
-    };
-
-    private readonly string _settings_path;
+    private readonly string _file;
+    private AppSettings _lastSaved;
 
     public SettingsService()
     {
-        _settings_path = AppContext.BaseDirectory;
-        Current = Load();
+        _file = Path.Combine(AppContext.BaseDirectory, "settings.json");
+        Current = _lastSaved = Load(_file);
     }
 
     public AppSettings Current { get; private set; }
 
-    private void Save()
+    public void Save(AppSettings settings)
     {
-        var settings_dir = Path.GetDirectoryName(_settings_path);
-        if (!string.IsNullOrWhiteSpace(settings_dir))
-        {
-            Directory.CreateDirectory(settings_dir);
-        }
-
-        var json = JsonSerializer.Serialize(Current, _json_options);
-        var file = Path.Combine(_settings_path, "settings.json");
-        File.WriteAllText(file, json);
-    }
-
-    public void SetLanguage(string language)
-    {
-        if (string.IsNullOrWhiteSpace(language) || Current.Language == language)
+        Current = settings;
+        if (settings == _lastSaved)
         {
             return;
         }
 
-        Current.Language = language;
-        Save();
-    }
-
-    public void SetTheme(string theme)
-    {
-        var normalized_theme = string.Equals(theme, "Dark", StringComparison.OrdinalIgnoreCase)
-            ? "Dark"
-            : "Light";
-        if (Current.Theme == normalized_theme)
-        {
-            return;
-        }
-
-        Current.Theme = normalized_theme;
-        Save();
-    }
-
-    public void SetOutputDirectory(string output_directory)
-    {
-        if (string.IsNullOrWhiteSpace(output_directory) || Current.OutputDirectory == output_directory)
-        {
-            return;
-        }
-
-        Current.OutputDirectory = output_directory;
-        Save();
-    }
-
-    private AppSettings Load()
-    {
-        var file = Path.Combine(_settings_path, "settings.json");
-        if (!File.Exists(file))
-        {
-            return new AppSettings();
-        }
-
+        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+        var temporary = _file + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            var json = File.ReadAllText(file);
-            var settings = JsonSerializer.Deserialize<AppSettings>(json, _json_options);
-            return settings ?? new AppSettings();
+            File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(settings, SettingsJsonContext.Default.AppSettings));
+            File.Move(temporary, _file, true);
+            _lastSaved = settings;
         }
-        catch
+        finally
         {
-            return new AppSettings();
+            if (File.Exists(temporary))
+            {
+                File.Delete(temporary);
+            }
         }
+    }
+
+    private static AppSettings Load(string file)
+    {
+        try
+        {
+            if (File.Exists(file))
+            {
+                return JsonSerializer.Deserialize(File.ReadAllText(file), SettingsJsonContext.Default.AppSettings) ?? new AppSettings();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            // A missing, interrupted or incompatible preferences file can be recreated on the next edit.
+        }
+
+        return new AppSettings();
     }
 }

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -6,11 +7,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using LibreHardwareMonitor.Hardware;
-using LibreHardwareMonitor.Hardware.Gpu;
 using X.SuperResolution.Services;
 using X.SuperResolution.ViewModels;
-using static X.SuperResolution.Services.LocalizationService;
 
 // ReSharper disable StringLiteralTypo
 
@@ -18,46 +16,11 @@ namespace X.SuperResolution.Views;
 
 public partial class MainWindow : Window
 {
-    /// <summary>
-    /// GPU列表
-    /// </summary>
-    public Dictionary<int, string> GpuList { get; set; } = [];
-
-    /// <summary>
-    /// 系统信息
-    /// </summary>
-    public SystemInformation SysInfo { get; set; }
-
-    /// <summary>
-    /// 处理器信息
-    /// </summary>
-    public ProcessorInformation CpuInfo { get; set; }
-
-    /// <summary>
-    /// 用户名
-    /// </summary>
-    public string UserName { get; set; }
-
-    /// <summary>
-    /// 核心数量
-    /// </summary>
-    public int CpuCore { get; set; }
-
-    /// <summary>
-    /// 内存大小
-    /// </summary>
-    public string MemorySize { get; set; }
+    private bool _hasOpened;
+    private MainWindowViewModel _viewModel;
 
     public MainWindow()
     {
-        UserName = Environment.UserName;
-        CpuCore = Environment.ProcessorCount;
-
-        var result = DetectHardware();
-        GpuList = result.GpuList;
-        SysInfo = result.SysInfo;
-        CpuInfo = result.CpuInfo;
-        MemorySize = result.MemorySize;
         InitializeComponent();
         UpdateLanguageButton();
         UpdateThemeButton();
@@ -83,19 +46,63 @@ public partial class MainWindow : Window
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        UpdateLanguageButton();
-        if (DataContext is MainWindowViewModel vm &&
-            GpuList.Count > 0 &&
-            !GpuList.ContainsKey(vm.SelectedGpuIndex))
+        if (_viewModel != null)
         {
-            vm.SelectedGpuIndex = GpuList.Keys.First();
+            _viewModel.PropertyChanged -= OnViewModelChanged;
         }
+
+        _viewModel = DataContext as MainWindowViewModel;
+        if (_viewModel != null)
+        {
+            _viewModel.PropertyChanged += OnViewModelChanged;
+            if (IsVisible)
+            {
+                _ = _viewModel.LoadHardwareAsync();
+            }
+        }
+
+        UpdateLanguageButton();
+    }
+
+    private void OnViewModelChanged(object sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(MainWindowViewModel.CurrentLang))
+        {
+            return;
+        }
+
+        UpdateLanguageButton();
+        UpdateThemeButton();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_viewModel != null)
+        {
+            _viewModel.PropertyChanged -= OnViewModelChanged;
+        }
+
+        base.OnClosed(e);
     }
 
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
-        if (WindowState != WindowState.Normal || Screens.ScreenFromWindow(this) is not { } screen) return;
+        if (_hasOpened)
+        {
+            return;
+        }
+
+        _hasOpened = true;
+        if (DataContext is MainWindowViewModel vm)
+        {
+            _ = vm.LoadHardwareAsync();
+        }
+
+        if (WindowState != WindowState.Normal || Screens.ScreenFromWindow(this) is not { } screen)
+        {
+            return;
+        }
 
         // Keep the initial workspace inside the usable desktop at higher display scaling.
         var availableWidth = screen.WorkingArea.Width / RenderScaling;
@@ -107,75 +114,22 @@ public partial class MainWindow : Window
             screen.WorkingArea.Y + (int)Math.Max(0, (screen.WorkingArea.Height - Height * RenderScaling) / 2));
     }
 
-    private static HardwareInfo DetectHardware()
-    {
-        var computer = new Computer
-        {
-            IsGpuEnabled = true,
-            IsCpuEnabled = true
-        };
-        try
-        {
-            computer.Open();
-            computer.Accept(new UpdateVisitor());
-            var info = computer.SMBios;
-            var processor = info.Processors.FirstOrDefault();
-            var memory = $"{info.MemoryDevices.Sum(x => x.Size) / 1024M:F0}GB";
-            var gpu_list = new Dictionary<int, string>();
-            var hardware = computer.Hardware;
-            if (hardware is { Count: > 0 })
-            {
-                var index = 0;
-                foreach (var item in hardware)
-                {
-                    if (item is not GenericGpu gpu)
-                    {
-                        continue;
-                    }
-
-                    gpu_list.Add(index, gpu.Name);
-                    index++;
-                }
-            }
-
-            return new HardwareInfo
-            {
-                GpuList = gpu_list,
-                SysInfo = info.System,
-                CpuInfo = processor,
-                MemorySize = memory
-            };
-        }
-        finally
-        {
-            computer.Close();
-        }
-    }
-
-    private sealed class HardwareInfo
-    {
-        public Dictionary<int, string> GpuList { get; init; }
-        public SystemInformation SysInfo { get; init; }
-        public ProcessorInformation CpuInfo { get; init; }
-        public string MemorySize { get; init; }
-    }
-
     private void LanguageToggle_OnClick(object sender, RoutedEventArgs e)
     {
         var code = ((ToggleButton)sender).IsChecked == true ? "en-US" : "zh-CN";
-        ApplyLanguage(code);
         if (DataContext is MainWindowViewModel vm)
         {
             vm.ChangeLanguage(code);
         }
-
-        UpdateLanguageButton();
-        UpdateThemeButton();
     }
 
     private void UpdateLanguageButton()
     {
-        if (LanguageToggle is null) return;
+        if (LanguageToggle is null)
+        {
+            return;
+        }
+
         if (DataContext is MainWindowViewModel vm)
         {
             LanguageToggle.IsChecked = string.Equals(vm.CurrentLang, "en-US", StringComparison.OrdinalIgnoreCase);
@@ -191,17 +145,19 @@ public partial class MainWindow : Window
 
     private void ThemeToggle_OnClick(object sender, RoutedEventArgs e)
     {
-        var theme = ActualThemeVariant == ThemeVariant.Dark ? "Light" : "Dark";
-        App.ApplyTheme(theme);
         if (DataContext is MainWindowViewModel vm)
         {
-            vm.ChangeTheme(theme);
+            vm.CurrentTheme = ThemeService.Counterpart(vm.CurrentTheme);
         }
     }
 
     private void UpdateThemeButton()
     {
-        if (ThemeToggle is null) return;
+        if (ThemeToggle is null)
+        {
+            return;
+        }
+
         var dark = ActualThemeVariant == ThemeVariant.Dark;
         LightThemeIcon.IsVisible = !dark;
         DarkThemeIcon.IsVisible = dark;

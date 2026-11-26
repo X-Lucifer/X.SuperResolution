@@ -67,7 +67,7 @@ public sealed class SelectionIndicator : Decorator
         _arranged_size = final_size;
         _item_pitch = pitch;
         Child?.Arrange(new Rect(0, 0, width, final_size.Height));
-        MoveIndicator(animate: !resized);
+        MoveIndicator(!resized);
         _has_layout = true;
         return final_size;
     }
@@ -82,19 +82,23 @@ public sealed class SelectionIndicator : Decorator
         }
         else if (change.Property == SelectedIndexProperty && _has_layout)
         {
-            MoveIndicator(animate: true);
+            MoveIndicator(true);
         }
     }
 
     private void MoveIndicator(bool animate)
     {
         if (Child is not { } surface)
+        {
             return;
+        }
 
         surface.IsVisible = SelectedIndex >= 0 && SelectedIndex < ItemCount;
         var offset = Math.Clamp(SelectedIndex, 0, ItemCount - 1) * _item_pitch;
         if (animate && offset.Equals(_target_offset))
+        {
             return;
+        }
 
         _target_offset = offset;
         var transform = TransformOperations.Parse($"translateX({offset.ToString(CultureInfo.InvariantCulture)}px)");

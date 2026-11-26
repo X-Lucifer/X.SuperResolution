@@ -6,22 +6,33 @@ SetCompressor /SOLID lzma
 SetCompressorDictSize 32
 !cd "${__FILEDIR__}"
 
-!ifndef PUBLISH_DIR
-    !define PUBLISH_DIR "..\artifacts\publish\win-x64-full"
+!ifndef PUBLISH_FLAVOR
+    !define PUBLISH_FLAVOR "Full"
+!endif
+!if "${PUBLISH_FLAVOR}" == "NativeAot"
+    !define GENERATED_DIR "generated\nativeaot"
+    !ifndef PUBLISH_DIR
+        !define PUBLISH_DIR "..\artifacts\publish\win-x64-nativeaot"
+    !endif
+!else
+    !define GENERATED_DIR "generated"
+    !ifndef PUBLISH_DIR
+        !define PUBLISH_DIR "..\artifacts\publish\win-x64-full"
+    !endif
 !endif
 !ifndef CONFIGURATION
     !define CONFIGURATION "Release"
 !endif
 
 ; Direct compilation also regenerates all metadata, file lists and the native skin.
-!system 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "Prepare-Nsis.ps1" -PublishDir "${PUBLISH_DIR}" -Configuration "${CONFIGURATION}" -NsisDir "${NSISDIR}"' = 0
-!include "generated\Generated.AppInfo.nsh"
-!include "generated\Generated.Payload.nsh"
+!system 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "Prepare-Nsis.ps1" -PublishDir "${PUBLISH_DIR}" -Configuration "${CONFIGURATION}" -PublishFlavor "${PUBLISH_FLAVOR}" -OutputDir "${GENERATED_DIR}" -NsisDir "${NSISDIR}"' = 0
+!include "${GENERATED_DIR}\Generated.AppInfo.nsh"
+!include "${GENERATED_DIR}\Generated.Payload.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 !include "x64.nsh"
 !include "WinVer.nsh"
-!addplugindir /x86-unicode "generated"
+!addplugindir /x86-unicode "${GENERATED_DIR}"
 
 Name "${APP_NAME}"
 OutFile "${APP_INSTALLER_PATH}"
@@ -83,7 +94,7 @@ Function .onInit
     InitPluginsDir
     InstallerSkin::Configure /NOUNLOAD "${APP_REGKEY}" "X.Lucifer.SuperResolution"
     File "/oname=$PLUGINSDIR\logo.ico" "${APP_ICON}"
-    File "/oname=$PLUGINSDIR\payload-manifest.txt" "generated\payload-manifest.txt"
+    File "/oname=$PLUGINSDIR\payload-manifest.txt" "${GENERATED_DIR}\payload-manifest.txt"
     ${If} $Headless != 1
         InstallerSkin::Show /NOUNLOAD "${APP_VERSION}" "$INSTDIR" "$PLUGINSDIR\logo.ico" "install" "${APP_REQUIRED_MB}"
         Pop $0
@@ -113,11 +124,11 @@ Function ReportFailure
 FunctionEnd
 
 Section "Install"
-    !insertmacro SkinProgress 2 "正在准备安装目录…"
+    !insertmacro SkinProgress 2 "正在准备应用目录…"
     ClearErrors
     CreateDirectory "$INSTDIR"
     ${If} ${Errors}
-        StrCpy $FailureText "无法创建安装目录，请检查目录权限并重新安装。"
+        StrCpy $FailureText "无法创建应用目录，请检查目录权限后重试。"
         Goto install_failed
     ${EndIf}
     InstallerSkin::Prune /NOUNLOAD "$INSTDIR" "$PLUGINSDIR\payload-manifest.txt"
@@ -146,7 +157,7 @@ Section "Install"
             Delete "$DESKTOP\${APP_NAME}.lnk"
     ${EndIf}
     IfErrors install_failed
-    !insertmacro SkinProgress 98 "正在完成安装…"
+    !insertmacro SkinProgress 98 "正在登记应用信息…"
     WriteRegStr HKCU "${APP_REGKEY}" "InstallDir" "$INSTDIR"
     WriteRegStr HKCU "${UNINSTALL_REGKEY}" "DisplayName" "${APP_NAME}"
     WriteRegStr HKCU "${UNINSTALL_REGKEY}" "DisplayVersion" "${APP_VERSION}"
@@ -174,7 +185,7 @@ Section "Install"
     Goto install_done
 install_failed:
     ${If} $FailureText == ""
-        StrCpy $FailureText "无法写入应用文件。请确认磁盘空间充足、目录可写且 X.SuperResolution 已退出，然后重新安装。"
+        StrCpy $FailureText "无法写入应用文件。请确认磁盘空间充足、目录可写且 X.SuperResolution 已退出，然后重试。"
     ${EndIf}
     Call ReportFailure
     Quit

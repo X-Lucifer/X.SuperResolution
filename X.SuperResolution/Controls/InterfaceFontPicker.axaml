@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="X.SuperResolution.Controls.InterfaceFontPicker">
+    <Grid ColumnDefinitions="*,310" ColumnSpacing="20" Margin="0,9">
+        <StackPanel VerticalAlignment="Center" Spacing="3">
+            <TextBlock Text="{DynamicResource InterfaceFontLabel}" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Classes="Muted" FontSize="12" Text="{DynamicResource InterfaceFontSample}" TextWrapping="Wrap" />
+            <TextBlock x:Name="LoadError" IsVisible="False" Text="{DynamicResource InterfaceFontLoadError}"
+                       Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="12" />
+        </StackPanel>
+        <Grid Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="6" VerticalAlignment="Center">
+            <ComboBox x:Name="Families" MinWidth="0" Height="36" MaxDropDownHeight="320"
+                      PlaceholderText="{DynamicResource InterfaceFontDefault}"
+                      AutomationProperties.Name="{DynamicResource InterfaceFontLabel}">
+                <ComboBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                </ComboBox.ItemsPanel>
+            </ComboBox>
+            <Button Grid.Column="1" x:Name="Restore" Classes="GhostAction" Height="36"
+                    Content="{DynamicResource InterfaceFontRestore}" Click="Restore_OnClick" />
+        </Grid>
+    </Grid>
+</UserControl>

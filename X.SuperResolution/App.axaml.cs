@@ -2,8 +2,6 @@ using System.Text;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Avalonia.Styling;
-using Microsoft.Extensions.DependencyInjection;
 using X.SuperResolution.Services;
 using X.SuperResolution.ViewModels;
 using X.SuperResolution.Views;
@@ -13,8 +11,6 @@ namespace X.SuperResolution;
 
 public partial class App : Application
 {
-    private ServiceProvider _service_provider;
-
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
@@ -22,40 +18,26 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        _service_provider = ConfigureServices();
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-        if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            return;
+            var vm = new MainWindowViewModel(new SettingsService());
+            ApplyLanguage(vm.CurrentLang);
+            ApplyTheme(vm.CurrentTheme);
+            InterfaceFontService.Apply(this, vm.InterfaceFont);
+            var window = new MainWindow { DataContext = vm };
+            desktop.MainWindow = window;
+            new DesktopTray(this, desktop, window, vm).Attach();
         }
 
-        var vm = _service_provider.GetRequiredService<MainWindowViewModel>();
-        ApplyLanguage(vm.CurrentLang);
-        ApplyTheme(vm.CurrentTheme);
-        desktop.MainWindow = new MainWindow
-        {
-            DataContext = vm
-        };
         base.OnFrameworkInitializationCompleted();
     }
 
     public static void ApplyTheme(string theme)
     {
-        if (Current is not App app)
+        if (Current is App app)
         {
-            return;
+            ThemeService.Apply(app, theme);
         }
-
-        app.RequestedThemeVariant = string.Equals(theme, "Dark", StringComparison.OrdinalIgnoreCase)
-            ? ThemeVariant.Dark
-            : ThemeVariant.Light;
-    }
-
-    private static ServiceProvider ConfigureServices()
-    {
-        var services = new ServiceCollection();
-        services.AddSingleton<SettingsService>();
-        services.AddSingleton(x => new MainWindowViewModel(x.GetRequiredService<SettingsService>()));
-        return services.BuildServiceProvider();
     }
 }

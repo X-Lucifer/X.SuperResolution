@@ -3,14 +3,15 @@ param(
     [string]$ProjectPath,
     [string]$PublishDir,
     [string]$Configuration = 'Release',
+    [ValidateSet('Full','NativeAot')][string]$PublishFlavor = 'Full',
     [string]$OutputDir
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if (-not $ProjectPath) { $ProjectPath = Join-Path $PSScriptRoot '..\X.SuperResolution\X.SuperResolution.csproj' }
-if (-not $PublishDir) { $PublishDir = Join-Path $PSScriptRoot '..\artifacts\publish\win-x64-full' }
-if (-not $OutputDir) { $OutputDir = Join-Path $PSScriptRoot 'generated' }
+if (-not $PublishDir) { $PublishDir = Join-Path $PSScriptRoot ('..\artifacts\publish\win-x64-' + $PublishFlavor.ToLowerInvariant()) }
+if (-not $OutputDir) { $OutputDir = Join-Path $PSScriptRoot $(if ($PublishFlavor -eq 'NativeAot') { 'generated\nativeaot' } else { 'generated' }) }
 
 function ConvertTo-NsisString([string]$Value) {
     if ($Value -match '[\r\n]') { throw 'NSIS metadata cannot contain line breaks.' }
@@ -35,32 +36,19 @@ $properties = (($evaluated -join "`n") | ConvertFrom-Json).Properties
 $exeName = "$($properties.AssemblyName).exe"
 $exe = Join-Path $publish $exeName
 if (-not (Test-Path -LiteralPath $exe)) { throw "Published executable not found: $exe. Run scripts\build-installer.ps1 first." }
-. (Join-Path $PSScriptRoot 'Read-SingleFileBundle.ps1')
-$bundle = Read-SingleFileBundle -Executable $exe
-if (-not $bundle.SelfContained -or -not $bundle.Files.ContainsKey('System.Private.CoreLib.dll') -or -not $bundle.Files.ContainsKey('libSkiaSharp.dll') -or -not $bundle.Files.ContainsKey("$($properties.AssemblyName).dll")) {
-    throw 'A self-contained single-file publish with IncludeNativeLibrariesForSelfExtract=true is required.'
-}
-if (Test-Path -LiteralPath (Join-Path $publish "$($properties.AssemblyName).dll")) { throw 'The publish directory contains stale loose assemblies. Rebuild into a clean directory.' }
-$pe = [IO.File]::OpenRead($exe)
-try {
-    $reader = [IO.BinaryReader]::new($pe)
-    $pe.Position = 0x3c
-    $pe.Position = $reader.ReadInt32() + 4
-    if ($reader.ReadUInt16() -ne 0x8664) { throw 'The published application must target Windows x64.' }
-} finally { $pe.Dispose() }
-
-foreach ($required in @('vcomp140.dll','models\realesrgan-x4plus.bin','models\realesrgan-x4plus.param')) {
-    if (-not (Test-Path -LiteralPath (Join-Path $publish $required))) { throw "Full publish is missing $required." }
-}
-if (-not $bundle.Files.ContainsKey('lucifer_ncnn_vulkan.dll')) { throw 'The single-file application must include the native NCNN engine.' }
+. (Join-Path $PSScriptRoot 'Test-WindowsPublish.ps1')
+Test-WindowsPublish -PublishDir $publish -AssemblyName $properties.AssemblyName -Flavor $PublishFlavor
 $versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
 $version = '{0}.{1}.{2}.{3}' -f $versionInfo.FileMajorPart, $versionInfo.FileMinorPart, $versionInfo.FileBuildPart, $versionInfo.FilePrivatePart
 if ($version -eq '0.0.0.0') { throw 'Published executable has no usable file version.' }
 $installerDir = Join-Path $repoRoot 'artifacts\installer'
 New-Item -ItemType Directory -Path $installerDir -Force | Out-Null
-$installerPath = Join-Path $installerDir "X.SuperResolution-Setup-$version-win-x64.exe"
+$suffix = if ($PublishFlavor -eq 'NativeAot') { '-nativeaot' } else { '' }
+$installerPath = Join-Path $installerDir "X.SuperResolution-Setup-$version-win-x64$suffix.exe"
 $files = @(Get-ChildItem -LiteralPath $publish -File -Recurse | Where-Object {
-    $_.Extension -notin @('.pdb', '.xml') -and $_.FullName -notmatch '\\refs\\'
+    $relative = $_.FullName.Substring($publish.Length + 1)
+    $_.Extension -notin @('.pdb', '.xml') -and $_.FullName -notmatch '\\refs\\' -and
+        $relative -ne 'settings.json' -and $relative -notlike 'settings.json.*.tmp' -and $relative -notlike 'output\*'
 } | Sort-Object FullName)
 if (Get-ChildItem -LiteralPath $publish -Recurse -Attributes ReparsePoint) { throw 'Publish output cannot contain symbolic links or junctions.' }
 if ($files.Name -contains 'Uninstall.exe' -or $files.Name -contains 'install-manifest.txt') { throw 'Publish output contains an installer-reserved filename.' }
@@ -128,14 +116,12 @@ Write-GeneratedFile (Join-Path $output 'payload-manifest.txt') $manifest.ToArray
 # Use the application's semantic brushes with the same sidebar and accent-border tones as XXray.
 [xml]$palette = Get-Content -LiteralPath (Join-Path $repoRoot 'X.SuperResolution\Assets\Themes\WorkbenchColors.axaml') -Raw
 $themeLines = @('// Generated from WorkbenchColors.axaml. Do not edit.', '#pragma once')
-$keys = @('AppBackgroundBrush','Sidebar','SurfaceBrush','ElevatedSurfaceBrush','HoverSurfaceBrush','BorderBrush','BorderStrongBrush','PrimaryBrush','PrimaryHoverBrush','SelectionSurfaceBrush','AccentBorder','AccentTextBrush','PrimaryContentBrush','WarningBrush','PrimaryBrush','PrimaryBrush','WarningBrush','WarningBrush','DangerBrush','DangerSurfaceBrush','DangerBorderBrush','TextPrimaryBrush','TextSecondaryBrush')
+$keys = @('AppBackgroundBrush','SidebarBrush','SurfaceBrush','ElevatedSurfaceBrush','HoverSurfaceBrush','BorderBrush','BorderStrongBrush','PrimaryBrush','PrimaryHoverBrush','SelectionSurfaceBrush','AccentBorderBrush','AccentTextBrush','PrimaryContentBrush','WarningBrush','PrimaryBrush','PrimaryBrush','WarningBrush','WarningBrush','DangerBrush','DangerSurfaceBrush','DangerBorderBrush','TextPrimaryBrush','TextSecondaryBrush')
 foreach ($themeName in @('Dark','Light')) {
     $dictionary = @($palette.SelectNodes('//*[local-name()="ResourceDictionary"]') | Where-Object { $_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml') -eq $themeName })
     if ($dictionary.Count -ne 1) { throw "Missing $themeName application palette." }
     $brushes = @{}
     foreach ($brush in $dictionary[0].SelectNodes('./*[local-name()="SolidColorBrush"]')) { $brushes[$brush.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml')] = $brush.GetAttribute('Color') }
-    $brushes['Sidebar'] = if ($themeName -eq 'Dark') { '#1B1B1B' } else { $brushes['SubtleSurfaceBrush'] }
-    $brushes['AccentBorder'] = if ($themeName -eq 'Dark') { '#456851' } else { '#B5D6C2' }
     $colors = foreach ($key in $keys) {
         $color = $brushes[$key]
         if ($color -notmatch '^#[0-9A-Fa-f]{6}$') { throw "Invalid $themeName brush: $key" }
@@ -144,6 +130,6 @@ foreach ($themeName in @('Dark','Light')) {
     $themeLines += 'inline constexpr unsigned int {0}Colors[] = {{ {1} }};' -f $themeName, ($colors -join ', ')
 }
 Write-GeneratedFile (Join-Path $output 'Generated.Theme.h') $themeLines
-@{ InstallerPath = $installerPath; Version = $version; PublishDir = $publish; FileCount = $files.Count; PayloadBytes = $totalBytes; SingleFile = $true; SelfContained = $bundle.SelfContained } |
+@{ InstallerPath = $installerPath; Version = $version; PublishDir = $publish; FileCount = $files.Count; PayloadBytes = $totalBytes; PublishFlavor = $PublishFlavor; SingleFile = ($PublishFlavor -eq 'Full'); SelfContained = $true } |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output 'build-info.json') -Encoding UTF8
 Write-Host "Generated metadata: $version, $($files.Count) files, $requiredMb MB required."

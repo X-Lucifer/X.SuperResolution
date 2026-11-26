@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using X.SuperResolution.Services;
 
 namespace X.SuperResolution.Model;
 
@@ -38,7 +39,17 @@ public partial class TaskItem : ObservableObject
     /// 状态描述
     /// </summary>
     [ObservableProperty]
-    private string status = "等待中";
+    [NotifyPropertyChangedFor(nameof(Status))]
+    private string statusKey = "QueueWaiting";
+
+    public string Status => LocalizationService.Text(StatusKey);
+
+    internal string CompletedOutputPath { get; set; }
+
+    internal void RefreshStatus()
+    {
+        OnPropertyChanged(nameof(Status));
+    }
 
     /// <summary>
     /// 当前子任务开始处理时间

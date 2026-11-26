@@ -1,0 +1,211 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:X.SuperResolution.ViewModels"
+             xmlns:controls="using:X.SuperResolution.Controls"
+             xmlns:converters="using:Avalonia.Data.Converters"
+             x:Class="X.SuperResolution.Controls.SystemSettingsPage"
+             x:DataType="vm:MainWindowViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.SettingsGroup">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        </Style>
+        <Style Selector="Border.GroupDivider">
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector="Button.GhostAction">
+            <Setter Property="MinHeight" Value="36" />
+            <Setter Property="Padding" Value="10,6" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
+        <TextBlock Classes="PageTitle" Text="{DynamicResource SystemSettings}" />
+        <TabControl x:Name="SettingsSections" Grid.Row="1" Classes="InspectorTabs" SelectedIndex="0"
+                    AutomationProperties.Name="{DynamicResource SystemSettings}">
+            <TabItem x:Name="GeneralSection" Classes="InspectorTab" Header="{DynamicResource SettingsGeneral}">
+                <ScrollViewer AllowAutoHide="False" HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,0,4" Spacing="16">
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="Eyebrow" Text="{DynamicResource SaveResults}" />
+                            <Border Classes="SettingsGroup" Padding="16,6">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,310" ColumnSpacing="20" Margin="0,9">
+                                        <StackPanel VerticalAlignment="Center" Spacing="3">
+                                            <TextBlock Text="{DynamicResource OutputDirectory}" FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <Grid Grid.Column="1" ColumnDefinitions="*,36" ColumnSpacing="6">
+                                            <Button Classes="GhostAction"
+                                                    Command="{Binding OpenOutputDirectoryCommand}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Left"
+                                                    ToolTip.Tip="{Binding OutputDirectory}"
+                                                    AutomationProperties.Name="{DynamicResource OpenOutputDirectory}">
+                                                <TextBlock Text="{Binding OutputDirectory}"
+                                                           TextTrimming="PrefixCharacterEllipsis" />
+                                            </Button>
+                                            <Button Grid.Column="1" Classes="GhostAction" Padding="0"
+                                                    HorizontalAlignment="Stretch"
+                                                    Command="{Binding SelectOutputDirectoryCommand}"
+                                                    ToolTip.Tip="{DynamicResource ChooseOutputDirectory}"
+                                                    AutomationProperties.Name="{DynamicResource ChooseOutputDirectory}">
+                                                <PathIcon Width="16" Height="16"
+                                                          Data="M2,5 H9 L11,7 H22 V19 H2 Z M4,9 V17 H20 V9 Z" />
+                                            </Button>
+                                        </Grid>
+                                    </Grid>
+                                    <Border Classes="GroupDivider" />
+                                    <Grid ColumnDefinitions="*,310" ColumnSpacing="20" Margin="0,9">
+                                        <StackPanel VerticalAlignment="Center" Spacing="3">
+                                            <TextBlock Text="{DynamicResource OutputFormat}" FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                                  ItemsSource="{x:Static vm:MainWindowViewModel.OutputFormats}"
+                                                  SelectedItem="{Binding OutputFormat, Mode=TwoWay}"
+                                                  AutomationProperties.Name="{DynamicResource OutputFormat}" />
+                                    </Grid>
+                                    <Border Classes="GroupDivider" />
+                                    <Grid ColumnDefinitions="*,310" ColumnSpacing="20" Margin="0,9">
+                                        <StackPanel VerticalAlignment="Center" Spacing="3">
+                                            <TextBlock Text="{DynamicResource OutputSuffix}" FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Classes="Muted" FontSize="12"
+                                                       Text="{DynamicResource SuffixHint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                                            <TextBox Text="{Binding OutputSuffix, Mode=TwoWay}"
+                                                     AutomationProperties.Name="{DynamicResource OutputSuffix}" />
+                                            <TextBlock IsVisible="{Binding HasInvalidSuffix}"
+                                                       Text="{DynamicResource InvalidOutputSuffix}"
+                                                       TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}"
+                                                       FontSize="12" />
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="Eyebrow" Text="{DynamicResource ProcessingDefaults}" />
+                            <Border Classes="SettingsGroup" Padding="16,6">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,310" ColumnSpacing="20" Margin="0,9">
+                                        <StackPanel VerticalAlignment="Center" Spacing="3">
+                                            <TextBlock Text="{DynamicResource DefaultEngine}" FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Classes="Muted" FontSize="12"
+                                                       Text="{DynamicResource DefaultEngineHint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                                  ItemsSource="{x:Static vm:MainWindowViewModel.EngineChoices}"
+                                                  SelectedItem="{Binding DefaultEngine, Mode=TwoWay}"
+                                                  AutomationProperties.Name="{DynamicResource DefaultEngine}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:EngineChoice">
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </Grid>
+                                    <Border Classes="GroupDivider" />
+                                    <Grid ColumnDefinitions="*,310" ColumnSpacing="20" Margin="0,9">
+                                        <StackPanel VerticalAlignment="Center" Spacing="3">
+                                            <TextBlock Text="{DynamicResource GpuDevice}" FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                                  ItemsSource="{Binding GpuOptions}"
+                                                  SelectedItem="{Binding SelectedGpu, Mode=TwoWay}"
+                                                  AutomationProperties.Name="{DynamicResource GpuDevice}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:GpuOption">
+                                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                    </Grid>
+                                    <Border Classes="GroupDivider" />
+                                    <Grid ColumnDefinitions="*,310" ColumnSpacing="20" Margin="0,9">
+                                        <StackPanel VerticalAlignment="Center" Spacing="3">
+                                            <TextBlock Text="{DynamicResource ThreadCount}" FontWeight="SemiBold"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Classes="Muted" FontSize="12"
+                                                       Text="{DynamicResource ThreadHint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                                  ItemsSource="{x:Static vm:MainWindowViewModel.ThreadOptions}"
+                                                  SelectedItem="{Binding ThreadCount, Mode=TwoWay}"
+                                                  AutomationProperties.Name="{DynamicResource ThreadCount}" />
+                                    </Grid>
+                                    <Border Classes="GroupDivider" />
+                                    <Grid ColumnDefinitions="*,310" ColumnSpacing="20" Margin="0,9">
+                                        <StackPanel VerticalAlignment="Center" Spacing="3">
+                                            <TextBlock Text="{DynamicResource MaxConcurrentTasks}"
+                                                       FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock Classes="Muted" FontSize="12"
+                                                       Text="{DynamicResource ConcurrencyHint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                                                  ItemsSource="{x:Static vm:MainWindowViewModel.ConcurrencyOptions}"
+                                                  SelectedItem="{Binding MaxConcurrentTasks, Mode=TwoWay}"
+                                                  AutomationProperties.Name="{DynamicResource MaxConcurrentTasks}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="Eyebrow" Text="{DynamicResource WindowBehavior}" />
+                            <Border Classes="SettingsGroup" Padding="16,6">
+                                <StackPanel>
+                                    <Grid ColumnDefinitions="*,310" ColumnSpacing="20" Margin="0,9">
+                                        <StackPanel VerticalAlignment="Center" Spacing="3">
+                                            <TextBlock Text="{DynamicResource MinimizeToTrayOnClose}"
+                                                       FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock Classes="Muted" FontSize="12"
+                                                       Text="{DynamicResource TrayCloseHint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ToggleSwitch Grid.Column="1" Classes="CompactSwitch"
+                                                      HorizontalAlignment="Left"
+                                                      OnContent="" OffContent=""
+                                                      IsChecked="{Binding MinimizeToTrayOnClose, Mode=TwoWay}"
+                                                      AutomationProperties.Name="{DynamicResource MinimizeToTrayOnClose}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="InterfaceSection" Classes="InspectorTab" Header="{DynamicResource SettingsInterface}">
+                <ScrollViewer AllowAutoHide="False" HorizontalScrollBarVisibility="Disabled"
+                              VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,0,4" Spacing="16">
+                        <Border Classes="SettingsGroup" Padding="16,6">
+                            <StackPanel>
+                                <Grid ColumnDefinitions="*,310" ColumnSpacing="20" Margin="0,9">
+                                    <TextBlock Text="{DynamicResource Language}" VerticalAlignment="Center"
+                                               FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <ComboBox x:Name="LanguageChoice" Grid.Column="1"
+                                              SelectedIndex="{Binding InterfaceLanguageIndex, Mode=TwoWay}"
+                                              AutomationProperties.Name="{DynamicResource Language}">
+                                        <ComboBoxItem Content="简体中文" />
+                                        <ComboBoxItem Content="English" />
+                                    </ComboBox>
+                                </Grid>
+                                <Border Classes="GroupDivider" />
+                                <controls:InterfaceFontPicker SelectedFont="{Binding InterfaceFont, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Border>
+                        <controls:ThemePicker SelectedTheme="{Binding CurrentTheme, Mode=TwoWay}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="AboutSection" Classes="InspectorTab" Header="{DynamicResource AboutPageTitle}">
+                <controls:AboutPage />
+            </TabItem>
+        </TabControl>
+        <TextBlock Grid.Row="2" Text="{Binding SettingsSaveError}"
+                   IsVisible="{Binding SettingsSaveError, Converter={x:Static converters:StringConverters.IsNotNullOrEmpty}}"
+                   TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}" />
+    </Grid>
+</UserControl>

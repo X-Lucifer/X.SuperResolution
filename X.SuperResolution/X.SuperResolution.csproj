@@ -1,34 +1,36 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
-        <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <ApplicationManifest>app.manifest</ApplicationManifest>
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
         <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
         <AvaloniaCompileEnable>true</AvaloniaCompileEnable>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' and '$(PublishAot)' != 'true'">
         <PublishSingleFile>true</PublishSingleFile>
         <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
         <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
         <PublishTrimmed>false</PublishTrimmed>
     </PropertyGroup>
 
+    <PropertyGroup Condition="'$(PublishAot)' == 'true'">
+        <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
+        <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    </PropertyGroup>
+
     <ItemGroup>
-        <AvaloniaResource Include="Assets\**"/>
+        <AvaloniaResource Include="Assets\**" Exclude="Assets\**\*.axaml"/>
     </ItemGroup>
 
     <ItemGroup>
         <PackageReference Include="Avalonia"/>
         <PackageReference Include="Avalonia.Desktop"/>
         <PackageReference Include="Avalonia.Themes.Fluent"/>
-        <PackageReference Include="DiskInfoToolkit"/>
         <PackageReference Include="HarfBuzzSharp"/>
-        <PackageReference Include="LibreHardwareMonitorLib"/>
         <PackageReference Include="CommunityToolkit.Mvvm"/>
         <PackageReference Include="SkiaSharp"/>
-        <PackageReference Include="Microsoft.Extensions.DependencyInjection"/>
         <PackageReference Include="Tmds.DBus.Protocol"/>
     </ItemGroup>
     <ItemGroup>

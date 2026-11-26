@@ -32,6 +32,24 @@ HANDLE appMutex = nullptr;
 std::wstring registryKey = L"Software\\X.SuperResolution", mutexName = L"X.Lucifer.SuperResolution";
 
 enum class Stage { Welcome, Progress, Complete, Error };
+struct OperationText {
+    const wchar_t *action, *welcomeTitle, *welcomeDetail, *progressTitle, *progressDetail, *completeTitle, *completeDetail;
+};
+constexpr OperationText InstallText{
+    L"安装", L"让图片，呈现更多细节。", L"在本机完成图片放大与降噪，准备好你的图像工作台。",
+    L"正在为你准备图像工作台。", L"正在安装应用与模型，即将开始本地图片增强。",
+    L"一切就绪，即刻增强。", L"SuperResolution 已安装，可以开始增强图片。"
+};
+constexpr OperationText UpdateText{
+    L"更新", L"更新 SuperResolution", L"已检测到现有版本。更新后会保留你的配置和图片。",
+    L"正在更新 SuperResolution。", L"正在更新应用与模型，请稍候。",
+    L"更新完成。", L"SuperResolution 已更新，可以继续增强图片。"
+};
+constexpr OperationText UninstallText{
+    L"卸载", L"暂时告别，也能随时回来。", L"移除应用，保留你的图片、处理结果与个性化设置。",
+    L"正在移除应用。", L"你的个人配置将保留，稍后即可完成。",
+    L"已卸载，期待再见。", L"SuperResolution 已移除。再次安装时，你的配置依然在。"
+};
 struct Progress { int percent; std::wstring text; };
 struct FinishInfo { bool success; std::wstring text; };
 
@@ -85,7 +103,7 @@ struct Ui {
     std::wstring version, path, iconPath, detail, error;
     int requiredMb = 0, percent = 0, result = 0, hover = 0;
     float scale = 1;
-    bool dark = true, uninstall = false, desktop = true, launch = true, reducedMotion = false;
+    bool dark = true, uninstall = false, updating = false, desktop = true, launch = true, reducedMotion = false;
     bool preview = false;
     bool backgroundDirty = true, pathFocused = false;
     PaintSurface background, frame, buttonFrame;
@@ -98,6 +116,7 @@ struct Ui {
     const unsigned int* Colors() const { return dark ? DarkColors : LightColors; }
     Color C(int i, BYTE alpha = 255) const { const auto v = Colors()[i]; return Color(alpha, static_cast<BYTE>(v >> 16), static_cast<BYTE>(v >> 8), static_cast<BYTE>(v)); }
     int Px(float value) const { return static_cast<int>(std::lround(value * scale)); }
+    const OperationText& Copy() const { return uninstall ? UninstallText : updating ? UpdateText : InstallText; }
 };
 std::unique_ptr<Ui> ui;
 
@@ -129,8 +148,36 @@ bool SamePath(const std::wstring& a, const std::wstring& b) { return _wcsicmp(a.
 bool IsWithin(const std::wstring& child, const std::wstring& parent) {
     return SamePath(child, parent) || (child.size() > parent.size() && child[parent.size()] == L'\\' && _wcsnicmp(child.c_str(), parent.c_str(), parent.size()) == 0);
 }
+std::wstring RegisteredInstallDirectory() {
+    wchar_t directory[MAX_PATH] = {};
+    DWORD bytes = sizeof(directory);
+    if (RegGetValueW(HKEY_CURRENT_USER, registryKey.c_str(), L"InstallDir", RRF_RT_REG_SZ | RRF_SUBKEY_WOW6464KEY,
+                     nullptr, directory, &bytes) != ERROR_SUCCESS || !*directory) return {};
+    return Canonical(directory);
+}
+std::vector<std::wstring> ReadManifest(const fs::path& path);
+bool ListsApplicationExecutable(const std::vector<std::wstring>& files) {
+    return std::any_of(files.begin(), files.end(), [](const auto& file) { return SamePath(file, L"X.SuperResolution.exe"); });
+}
+bool HasApplicationManifest(const fs::path& directory) {
+    std::error_code ec;
+    const auto manifest = directory / L"install-manifest.txt";
+    if (!fs::is_regular_file(manifest, ec)) return false;
+    return ListsApplicationExecutable(ReadManifest(manifest));
+}
+bool IsLocalTargetPath(const std::wstring& path) {
+    return path.size() >= 4 && ((path[0] >= L'A' && path[0] <= L'Z') || (path[0] >= L'a' && path[0] <= L'z')) &&
+           path[1] == L':' && path[2] == L'\\' && path.find_first_of(L"\"<>|?*\r\n", 3) == std::wstring::npos &&
+           path.find(L':', 2) == std::wstring::npos;
+}
+bool IsInstalledApplication(const std::wstring& path) {
+    if (path.empty()) return false;
+    std::error_code ec;
+    return fs::is_regular_file(fs::path(path) / L"X.SuperResolution.exe", ec) &&
+           (SamePath(path, RegisteredInstallDirectory()) || HasApplicationManifest(path));
+}
 std::wstring ValidatePath(const std::wstring& candidate, bool uninstall, int requiredMb) {
-    if (candidate.size() < 4 || candidate[1] != L':' || candidate[2] != L'\\' || candidate.find_first_of(L"\"<>|?*\r\n", 3) != std::wstring::npos || candidate.find(L':', 2) != std::wstring::npos)
+    if (!IsLocalTargetPath(candidate))
         return L"请选择本机磁盘上的完整安装路径。";
     const auto path = Canonical(candidate);
     if (path.size() <= 3 || path.size() > 180) return L"请选择一个独立文件夹，路径长度需小于 180 个字符。";
@@ -143,23 +190,18 @@ std::wstring ValidatePath(const std::wstring& candidate, bool uninstall, int req
         if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return L"安装路径不能包含符号链接或目录联接。";
         if (part == part.root_path()) break;
     }
-    wchar_t legacyDirectory[MAX_PATH] = {};
-    DWORD legacyBytes = sizeof(legacyDirectory);
-    const bool legacyRegistered = RegGetValueW(HKEY_CURRENT_USER, registryKey.c_str(), L"InstallDir", RRF_RT_REG_SZ, nullptr, legacyDirectory, &legacyBytes) == ERROR_SUCCESS
-        && SamePath(Canonical(legacyDirectory), path)
-        && fs::is_regular_file(fs::path(path) / L"X.SuperResolution.exe", ec)
-        && fs::is_regular_file(fs::path(path) / L"Uninstall.exe", ec);
-    const bool owned = fs::is_regular_file(fs::path(path) / L"install-manifest.txt", ec) || legacyRegistered;
-    if (uninstall && !owned) return L"未找到安装文件清单，无法安全卸载。请先重新安装。";
+    const auto registered = RegisteredInstallDirectory();
+    const auto directory = fs::path(path);
+    if (uninstall && !HasApplicationManifest(directory) &&
+        !(SamePath(registered, path) && fs::is_regular_file(directory / L"X.SuperResolution.exe", ec) &&
+          fs::is_regular_file(directory / L"Uninstall.exe", ec)))
+        return L"未找到安装文件清单，无法安全卸载。请先重新安装。";
     if (!uninstall) {
-        wchar_t installed[MAX_PATH] = {};
-        DWORD bytes = sizeof(installed);
-        if (RegGetValueW(HKEY_CURRENT_USER, registryKey.c_str(), L"InstallDir", RRF_RT_REG_SZ, nullptr, installed, &bytes) == ERROR_SUCCESS && *installed && !SamePath(Canonical(installed), path))
+        if (!registered.empty() && !SamePath(registered, path) && IsInstalledApplication(registered))
             return L"已安装的版本位于其他目录。如需更换位置，请先卸载旧版本。";
         if (fs::exists(path, ec) && !fs::is_directory(path, ec)) return L"该路径已被文件占用，请选择文件夹。";
-        if (!owned && fs::is_directory(path, ec) && !fs::is_empty(path, ec)) return L"请选择空文件夹，或已有的 SuperResolution 安装目录。";
         fs::path existing(path);
-        while (!existing.empty() && !fs::exists(existing, ec)) existing = existing.parent_path();
+        while (existing.has_relative_path() && !fs::exists(existing, ec)) existing = existing.parent_path();
         ULARGE_INTEGER available{};
         if (existing.empty() || !GetDiskFreeSpaceExW(existing.c_str(), &available, nullptr, nullptr)) return L"无法读取目标磁盘，请检查路径与访问权限。";
         if (available.QuadPart < static_cast<ULONGLONG>(requiredMb) * 1024 * 1024) return L"目标磁盘空间不足，请选择其他安装位置。";
@@ -242,6 +284,16 @@ RectF ControlRect(int id) {
     }
 }
 
+std::wstring PrimaryCaption(const Ui& state) {
+    switch (state.stage) {
+    case Stage::Welcome: return state.uninstall ? L"确认卸载" : std::wstring(L"开始") + state.Copy().action;
+    case Stage::Progress: return std::wstring(L"正在") + state.Copy().action + L"…";
+    case Stage::Complete: return !state.uninstall && state.launch ? L"开始使用" : L"完成";
+    case Stage::Error: return L"关闭";
+    }
+    return {};
+}
+
 void PaintControl(Ui& state, Graphics& g, int id, bool hot, bool pressed, bool focus, bool enabled) {
     RectF r = ControlRect(id);
     const auto text = state.C(21), muted = state.C(22), accent = state.C(11);
@@ -283,15 +335,8 @@ void PaintControl(Ui& state, Graphics& g, int id, bool hot, bool pressed, bool f
         Box(g, r, fill, primary ? fill : state.C(5));
         std::wstring caption;
         if (id == BrowseId) caption = L"浏览…";
-        if (id == SecondaryId) caption = state.stage == Stage::Complete ? L"打开安装目录" : L"取消";
-        if (primary) {
-            switch (state.stage) {
-            case Stage::Welcome: caption = state.uninstall ? L"确认卸载" : L"开始安装"; break;
-            case Stage::Progress: caption = state.uninstall ? L"正在卸载…" : L"正在安装…"; break;
-            case Stage::Complete: caption = state.uninstall ? L"完成" : (state.launch ? L"开始使用" : L"完成"); break;
-            case Stage::Error: caption = L"关闭"; break;
-            }
-        }
+        if (id == SecondaryId) caption = state.stage == Stage::Complete ? L"打开应用目录" : L"取消";
+        if (primary) caption = PrimaryCaption(state);
         Text(g, caption, r.X, r.Y, r.Width, r.Height, 13, enabled ? (primary ? state.C(12) : text) : muted, primary, StringAlignmentCenter);
     }
     if (focus) {
@@ -351,7 +396,8 @@ void Render(Ui& state, Graphics& g, bool includeControls, bool includeDynamic = 
     Line(g, state.C(5), 320, 0, 320, 600);
     Line(g, state.C(5), 320, 64, 920, 64);
     Line(g, state.C(5), 320, 500, 920, 500);
-    Text(g, state.uninstall ? L"SuperResolution  /  卸载" : L"SuperResolution  /  安装", 364, 18, 330, 30, 12, state.C(22));
+    const auto& copy = state.Copy();
+    Text(g, std::wstring(L"SuperResolution  /  ") + copy.action, 364, 18, 330, 30, 12, state.C(22));
     Text(g, L"SuperResolution", 36, 81, 248, 48, 23, state.C(21), true);
     Text(g, L"让每一处细节，都清晰可见。", 38, 132, 245, 26, 12, state.C(22));
     DrawArtwork(state, g);
@@ -361,7 +407,7 @@ void Render(Ui& state, Graphics& g, bool includeControls, bool includeDynamic = 
     Text(g, L"WINDOWS  /  X64", 38, 541, 225, 22, 10, state.C(22), false, StringAlignmentNear, true);
 
     const int active = state.stage == Stage::Welcome ? 0 : state.stage == Stage::Progress ? 1 : 2;
-    const wchar_t* steps[] = {L"准备", state.uninstall ? L"卸载" : L"安装", L"完成"};
+    const wchar_t* steps[] = {L"准备", copy.action, L"完成"};
     for (int i = 0; i < 3; ++i) {
         const float x = 365.0f + i * 174;
         const bool failed = state.stage == Stage::Error;
@@ -374,9 +420,9 @@ void Render(Ui& state, Graphics& g, bool includeControls, bool includeDynamic = 
     }
 
     if (state.stage == Stage::Welcome) {
-        Text(g, state.uninstall ? L"暂时告别，也能随时回来。" : L"让图片，呈现更多细节。", 364, 155, 520, 45, 27, state.C(21), true);
-        Text(g, state.uninstall ? L"移除应用，保留你的图片、处理结果与个性化设置。" : L"在本机完成图片放大与降噪，准备好你的图像工作台。", 364, 212, 520, 27, 12, state.C(22));
-        Text(g, state.uninstall ? L"当前安装位置" : L"安装位置", 364, 272, 260, 24, 12, state.C(21), true);
+        Text(g, copy.welcomeTitle, 364, 155, 520, 45, 27, state.C(21), true);
+        Text(g, copy.welcomeDetail, 364, 212, 520, 27, 12, state.C(22));
+        Text(g, state.uninstall || state.updating ? L"当前安装位置" : L"安装位置", 364, 272, 260, 24, 12, state.C(21), true);
         if (state.uninstall) {
             Box(g, {364, 310, 512, 52}, state.C(2), state.C(5));
             Text(g, state.path, 380, 317, 480, 38, 12, state.C(22));
@@ -386,12 +432,12 @@ void Render(Ui& state, Graphics& g, bool includeControls, bool includeDynamic = 
         } else {
             Box(g, {364, 310, 512, 48}, state.C(2), state.pathFocused ? state.C(11) : state.C(5));
             if (includeControls) Text(g, state.path, 378, 313, 394, 41, 12, state.C(21));
-            Text(g, L"仅为当前用户安装 · 所需空间约 " + std::to_wstring(state.requiredMb) + L" MB", 364, 427, 512, 25, 11, state.C(22));
+            Text(g, std::wstring(L"仅为当前用户") + copy.action + L" · 所需空间约 " + std::to_wstring(state.requiredMb) + L" MB", 364, 427, 512, 25, 11, state.C(22));
         }
         if (!state.error.empty()) Text(g, state.error, 364, 461, 512, 28, 11, state.C(18));
     } else if (state.stage == Stage::Progress) {
-        Text(g, state.uninstall ? L"正在移除应用。" : L"正在为你准备图像工作台。", 364, 155, 520, 45, 27, state.C(21), true);
-        Text(g, state.uninstall ? L"你的个人配置将保留，稍后即可完成。" : L"正在安装应用与模型，即将开始本地图片增强。", 364, 212, 520, 27, 12, state.C(22));
+        Text(g, copy.progressTitle, 364, 155, 520, 45, 27, state.C(21), true);
+        Text(g, copy.progressDetail, 364, 212, 520, 27, 12, state.C(22));
         if (includeDynamic) DrawProgressValues(state, g);
         Text(g, L"完成后将自动进入下一步", 364, 433, 512, 26, 11, state.C(22));
     } else {
@@ -399,8 +445,8 @@ void Render(Ui& state, Graphics& g, bool includeControls, bool includeDynamic = 
         Circle(g, 390, 178, 25, state.C(success ? 9 : 19), state.C(success ? 10 : 20));
         if (success) Check(g, 379, 170, state.C(11), 1.85f);
         else Text(g, L"!", 365, 151, 50, 50, 29, state.C(18), true, StringAlignmentCenter);
-        Text(g, success ? (state.uninstall ? L"已卸载，期待再见。" : L"一切就绪，即刻增强。") : L"还差一步，未能完成。", 364, 228, 512, 47, 27, state.C(21), true);
-        Text(g, success ? (state.uninstall ? L"SuperResolution 已移除。再次安装时，你的配置依然在。" : L"SuperResolution 已安装，可以开始增强图片。") : state.detail, 364, 286, 512, 63, 12, state.C(success ? 22 : 18));
+        Text(g, success ? copy.completeTitle : L"还差一步，未能完成。", 364, 228, 512, 47, 27, state.C(21), true);
+        Text(g, success ? copy.completeDetail : state.detail, 364, 286, 512, 63, 12, state.C(success ? 22 : 18));
         if (success && !state.uninstall) {
             Box(g, {364, 362, 512, 30}, state.C(9), Color(0,0,0,0), 6);
             Text(g, state.path, 376, 362, 488, 30, 11, state.C(11));
@@ -498,8 +544,8 @@ void SetStage(Ui& state, Stage stage) {
         ShowWindow(control, visible ? SW_SHOW : SW_HIDE);
         EnableWindow(control, !(stage == Stage::Progress && (id == CloseId || id == PrimaryId)));
     }
-    SetWindowTextW(GetDlgItem(state.window, PrimaryId), stage == Stage::Welcome ? (state.uninstall ? L"确认卸载" : L"开始安装") : stage == Stage::Complete ? L"完成" : stage == Stage::Error ? L"关闭" : L"正在安装");
-    SetWindowTextW(GetDlgItem(state.window, SecondaryId), stage == Stage::Complete ? L"打开安装目录" : L"取消");
+    SetWindowTextW(GetDlgItem(state.window, PrimaryId), PrimaryCaption(state).c_str());
+    SetWindowTextW(GetDlgItem(state.window, SecondaryId), stage == Stage::Complete ? L"打开应用目录" : L"取消");
     SetFocus(GetDlgItem(state.window, PrimaryId));
     RedrawWindow(state.window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
@@ -541,21 +587,37 @@ void Browse(Ui& state) {
     DWORD options = 0;
     dialog->GetOptions(&options);
     dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
-    dialog->SetTitle(L"选择安装位置（会使用 X.SuperResolution 子文件夹）");
+    dialog->SetTitle(L"选择应用目录");
     if (SUCCEEDED(dialog->Show(state.window))) {
         IShellItem* item = nullptr;
         if (SUCCEEDED(dialog->GetResult(&item))) {
             PWSTR path = nullptr;
             if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
-                fs::path selected(path);
-                if (_wcsicmp(selected.filename().c_str(), L"X.SuperResolution") != 0) selected /= L"X.SuperResolution";
-                SetWindowTextW(state.pathEdit, selected.c_str());
+                SetWindowTextW(state.pathEdit, path);
                 CoTaskMemFree(path);
             }
             item->Release();
         }
     }
     dialog->Release();
+}
+
+bool DetectUpdate(const std::wstring& target) {
+    return IsLocalTargetPath(target) && IsInstalledApplication(Canonical(target));
+}
+
+void ReadTarget(Ui& state) {
+    wchar_t target[1024];
+    GetWindowTextW(state.pathEdit, target, ARRAYSIZE(target));
+    state.path = target;
+    const bool updating = DetectUpdate(state.path);
+    if (updating == state.updating && state.error.empty()) return;
+    state.updating = updating;
+    state.error.clear();
+    SetWindowTextW(state.window, (std::wstring(L"SuperResolution ") + state.Copy().action).c_str());
+    SetWindowTextW(GetDlgItem(state.window, PrimaryId), PrimaryCaption(state).c_str());
+    state.backgroundDirty = true;
+    RedrawWindow(state.window, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN);
 }
 
 void Command(Ui& state, int id) {
@@ -573,7 +635,10 @@ void Command(Ui& state, int id) {
         label += (id == DesktopId ? state.desktop : state.launch) ? L"，已勾选" : L"，未勾选";
         SetWindowTextW(GetDlgItem(state.window, id), label.c_str());
         InvalidateRect(GetDlgItem(state.window, id), nullptr, FALSE);
-        if (id == LaunchId) InvalidateRect(GetDlgItem(state.window, PrimaryId), nullptr, FALSE);
+        if (id == LaunchId) {
+            SetWindowTextW(GetDlgItem(state.window, PrimaryId), PrimaryCaption(state).c_str());
+            InvalidateRect(GetDlgItem(state.window, PrimaryId), nullptr, FALSE);
+        }
         return;
     }
     if (id == SecondaryId && state.stage == Stage::Complete) {
@@ -583,11 +648,7 @@ void Command(Ui& state, int id) {
     if (id == PrimaryId) {
         if (state.stage == Stage::Progress) return;
         if (state.stage == Stage::Welcome) {
-            if (!state.uninstall) {
-                wchar_t path[1024];
-                GetWindowTextW(state.pathEdit, path, ARRAYSIZE(path));
-                state.path = path;
-            }
+            if (!state.uninstall) ReadTarget(state);
             state.error = state.preview ? L"" : ValidatePath(state.path, state.uninstall, state.requiredMb);
             if (!state.error.empty()) { Refresh(state); SetFocus(state.pathEdit); return; }
             state.path = Canonical(state.path);
@@ -658,6 +719,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam, LPARAM lpa
     }
     case WM_COMMAND:
         if (HIWORD(wparam) == BN_CLICKED) Command(*state, LOWORD(wparam));
+        else if (LOWORD(wparam) == PathId && HIWORD(wparam) == EN_CHANGE && state->pathEdit && !state->uninstall && state->stage == Stage::Welcome)
+            ReadTarget(*state);
         return 0;
     case WM_NCHITTEST: {
         POINT point{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
@@ -731,12 +794,15 @@ DWORD WINAPI UiThread(void* parameter) {
     state.scale = GetDpiForSystem() / 96.0f;
     // Fit small work areas without clipping controls; real DPI changes are handled above.
     state.scale = std::max(.75f, std::min(state.scale, std::min((monitor.rcWork.right - monitor.rcWork.left - 32) / static_cast<float>(Width), (monitor.rcWork.bottom - monitor.rcWork.top - 32) / static_cast<float>(Height))));
-    HWND window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_CONTROLPARENT, WindowClass, state.uninstall ? L"SuperResolution 卸载" : L"SuperResolution 安装", WS_POPUP | WS_CLIPCHILDREN | WS_MINIMIZEBOX | WS_SYSMENU,
+    state.updating = !state.uninstall && DetectUpdate(state.path);
+    const std::wstring title = std::wstring(L"SuperResolution ") + state.Copy().action;
+    HWND window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_CONTROLPARENT, WindowClass, title.c_str(), WS_POPUP | WS_CLIPCHILDREN | WS_MINIMIZEBOX | WS_SYSMENU,
         monitor.rcWork.left + (monitor.rcWork.right - monitor.rcWork.left - state.Px(Width)) / 2,
         monitor.rcWork.top + (monitor.rcWork.bottom - monitor.rcWork.top - state.Px(Height)) / 2,
         state.Px(Width), state.Px(Height), nullptr, nullptr, moduleHandle, &state);
     if (window) {
-        const std::pair<int, const wchar_t*> controls[] = {{PrimaryId,L"开始安装"},{SecondaryId,L"取消"},{BrowseId,L"浏览安装目录"},{DesktopId,L"创建桌面快捷方式，已勾选"},{LaunchId,L"完成后启动 SuperResolution，已勾选"},{ThemeId,L"当前石墨主题，切换到雾白"},{MinimizeId,L"最小化"},{CloseId,L"关闭"}};
+        const auto primary = PrimaryCaption(state);
+        const std::pair<int, const wchar_t*> controls[] = {{PrimaryId,primary.c_str()},{SecondaryId,L"取消"},{BrowseId,L"浏览目标目录"},{DesktopId,L"创建桌面快捷方式，已勾选"},{LaunchId,L"完成后启动 SuperResolution，已勾选"},{ThemeId,L"当前石墨主题，切换到雾白"},{MinimizeId,L"最小化"},{CloseId,L"关闭"}};
         for (auto [id, name] : controls) {
             HWND control = CreateWindowExW(0, L"BUTTON", name, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, 0, 0, 1, 1, window, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), moduleHandle, nullptr);
             SetWindowSubclass(control, ControlProc, 1, reinterpret_cast<DWORD_PTR>(&state));
@@ -856,7 +922,7 @@ extern "C" void __cdecl Validate(PLUGIN_ARGS) {
         if (status != WAIT_OBJECT_0 && status != WAIT_ABANDONED) {
             if (appMutex) CloseHandle(appMutex);
             appMutex = nullptr;
-            error = L"请先退出 SuperResolution，再重新运行安装程序。正在进行的安装或卸载也需先完成。";
+            error = L"请先退出 SuperResolution，并等待其他安装、更新或卸载操作完成后重试。";
         }
     }
     Push(stack, stringSize, error);
@@ -864,18 +930,39 @@ extern "C" void __cdecl Validate(PLUGIN_ARGS) {
 extern "C" void __cdecl Prune(PLUGIN_ARGS) {
     (void)extra;
     const auto root = Pop(stack), newManifest = Pop(stack);
-    const auto oldFiles = ReadManifest(fs::path(root) / L"install-manifest.txt");
     const auto newFiles = ReadManifest(newManifest);
+    // Only inspect destinations owned by this package. A retained output folder can be anywhere.
+    auto hasLinkedTarget = [&](const fs::path& relative) {
+        for (auto part = relative; !part.empty(); part = part.parent_path()) {
+            const DWORD attributes = GetFileAttributesW((fs::path(root) / part).c_str());
+            if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return true;
+        }
+        return false;
+    };
+    if (hasLinkedTarget(L"install-manifest.txt") || hasLinkedTarget(L"Uninstall.exe") ||
+        std::any_of(newFiles.begin(), newFiles.end(), hasLinkedTarget)) {
+        Push(stack, stringSize, L"待写入的程序文件或其目录是符号链接或目录联接。请选择其他目录，或先移除该链接。");
+        return;
+    }
+    // A nonempty folder can contain another manifest or leftovers from an uninstall.
+    // Only a manifest from an installed copy of this application authorizes pruning old files.
+    std::error_code ec;
+    const auto oldFiles = ReadManifest(fs::path(root) / L"install-manifest.txt");
+    if (!fs::is_regular_file(fs::path(root) / L"X.SuperResolution.exe", ec) || !ListsApplicationExecutable(oldFiles)) {
+        Push(stack, stringSize, L"");
+        return;
+    }
     std::set<std::wstring> current(newFiles.begin(), newFiles.end());
     std::wstring error;
     for (const auto& relative : oldFiles) {
         fs::path path(relative);
-        if (path.is_absolute() || relative.find(L':') != std::wstring::npos || relative.find(L"..") != std::wstring::npos) {
+        if (path.has_root_path() || relative.find(L':') != std::wstring::npos || relative.find(L"..") != std::wstring::npos) {
             error = L"旧安装文件清单无效，无法继续更新。"; break;
         }
+        const auto normalized = path.lexically_normal().wstring();
+        if (SamePath(normalized, L"settings.json") || IsWithin(normalized, L"output")) continue;
         if (current.count(relative)) continue;
         const auto target = fs::path(root) / path;
-        std::error_code ec;
         for (auto parent = target.parent_path(); IsWithin(parent.wstring(), root) && parent.wstring().size() >= root.size(); parent = parent.parent_path()) {
             const auto attributes = GetFileAttributesW(parent.c_str());
             if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) { error = L"旧安装目录包含目录联接，无法继续更新。"; break; }
@@ -909,7 +996,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR commandLine, int) {
             const std::pair<Stage, const wchar_t*> stages[] = {{Stage::Welcome,L"welcome"},{Stage::Progress,L"progress"},{Stage::Complete,L"complete"},{Stage::Error,L"error"}};
             for (bool dark : {true, false}) for (const auto& [stage, name] : stages) for (float scale : {1.0f, 1.5f}) {
                 state.dark = dark; state.stage = stage; state.scale = scale;
-                state.detail = stage == Stage::Error ? L"请先退出 SuperResolution，再重新运行安装程序。" : L"正在准备应用文件 · Avalonia.Controls.dll";
+                state.detail = stage == Stage::Error ? L"请先退出 SuperResolution，然后重试。" : L"正在准备应用文件 · Avalonia.Controls.dll";
                 Bitmap bitmap(state.Px(Width), state.Px(Height), PixelFormat32bppARGB);
                 Graphics g(&bitmap);
                 Render(state, g, true);

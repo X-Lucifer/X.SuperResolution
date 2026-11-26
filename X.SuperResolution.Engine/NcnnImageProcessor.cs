@@ -5,6 +5,9 @@ namespace X.SuperResolution.Engine;
 
 public sealed class NcnnImageProcessor : IDisposable
 {
+    /// <summary>Exception data key for a localizable native runtime diagnostic.</summary>
+    public const string DiagnosticResourceKey = "X.SuperResolution.Engine.Diagnostic";
+
     private static readonly Lock _initialization_lock = new();
     private static int _reference_count;
 
@@ -76,7 +79,10 @@ public sealed class NcnnImageProcessor : IDisposable
                 }
                 catch (DllNotFoundException exception)
                 {
-                    throw new DllNotFoundException("缺少DLL运行库, 请使用完整安装包, 并安装最新的显卡驱动（需要 Vulkan 支持）", exception);
+                    throw new DllNotFoundException("The NCNN Vulkan library or one of its dependencies could not be loaded. Use the complete Windows x64 package and a Vulkan-capable graphics driver.", exception)
+                    {
+                        Data = { [DiagnosticResourceKey] = "EngineLibraryMissing" }
+                    };
                 }
 
                 if (result != 0)
@@ -99,7 +105,7 @@ public sealed class NcnnImageProcessingTask : IDisposable, IAsyncDisposable
     private GCHandle _self_handle;
 
     private int _disposed;
-    private NcnnTaskState _last_state = NcnnTaskState.Idle;
+    private volatile NcnnTaskState _last_state = NcnnTaskState.Idle;
 
     internal NcnnImageProcessingTask(int task_id, NativeTaskConfigMemory config_memory)
     {
@@ -126,9 +132,9 @@ public sealed class NcnnImageProcessingTask : IDisposable, IAsyncDisposable
 
     public async Task<NcnnTaskState> StartAndWaitAsync(CancellationToken cancellation_token)
     {
+        cancellation_token.ThrowIfCancellationRequested();
         Start();
 
-        var cancellation_requested = false;
         await using var registration = cancellation_token.CanBeCanceled
             ? cancellation_token.Register(static state =>
             {
@@ -137,32 +143,32 @@ public sealed class NcnnImageProcessingTask : IDisposable, IAsyncDisposable
             }, this)
             : default;
 
-        while (true)
+        while (!_completion_source.Task.IsCompleted)
         {
-            if (cancellation_token.IsCancellationRequested)
-            {
-                cancellation_requested = true;
-            }
-
-            if (_completion_source.Task.IsCompleted)
-            {
-                var state = await _completion_source.Task.ConfigureAwait(false);
-                if (cancellation_requested && state == NcnnTaskState.Cancelled)
-                {
-                    throw new OperationCanceledException(cancellation_token);
-                }
-
-                return state;
-            }
-
             var current_state = GetStatus();
             if (IsTerminalState(current_state))
             {
                 Complete(current_state);
+                break;
             }
 
-            await Task.Delay(100, cancellation_token).ConfigureAwait(false);
+            // Cancellation asks the engine to stop. Its worker still owns the
+            // config, callback and output until it reaches a terminal state.
+            await Task.WhenAny(_completion_source.Task, Task.Delay(100)).ConfigureAwait(false);
         }
+
+        var state = await _completion_source.Task.ConfigureAwait(false);
+        if (state == NcnnTaskState.Failed)
+        {
+            throw new InvalidOperationException(GetLastError());
+        }
+
+        if (state == NcnnTaskState.Cancelled)
+        {
+            cancellation_token.ThrowIfCancellationRequested();
+        }
+
+        return state;
     }
 
     public void Pause()
@@ -269,15 +275,7 @@ public sealed class NcnnImageProcessingTask : IDisposable, IAsyncDisposable
     private void Complete(NcnnTaskState state)
     {
         _last_state = state;
-
-        if (state == NcnnTaskState.Failed)
-        {
-            _completion_source.TrySetException(new InvalidOperationException(GetLastError()));
-        }
-        else
-        {
-            _completion_source.TrySetResult(state);
-        }
+        _completion_source.TrySetResult(state);
     }
 
     private void OnProgress(NcnnProgressInfoNative info)
@@ -453,26 +451,34 @@ internal static partial class NcnnImageProcNative
     {
         if (!OperatingSystem.IsWindows())
         {
-            throw new PlatformNotSupportedException("NCNN Vulkan 引擎当前只支持 Windows x64。");
+            throw new PlatformNotSupportedException("The NCNN Vulkan engine requires Windows x64.")
+            {
+                Data = { [NcnnImageProcessor.DiagnosticResourceKey] = "EngineRequiresWindows" }
+            };
         }
 
         if (RuntimeInformation.ProcessArchitecture != Architecture.X64)
         {
             throw new PlatformNotSupportedException(
-                $"NCNN Vulkan 引擎只支持 x64，当前进程架构为 {RuntimeInformation.ProcessArchitecture}。请使用 win-x64 发布包。");
+                $"The NCNN Vulkan engine requires x64. The current process architecture is {RuntimeInformation.ProcessArchitecture}. Use the win-x64 package.")
+            {
+                Data = { [NcnnImageProcessor.DiagnosticResourceKey] = "EngineRequiresX64" }
+            };
         }
 
         SetDllDirectory(AppContext.BaseDirectory);
 
         EnsureLoadable(
             OpenMpRuntimeName,
-            "发布包缺少 Microsoft Visual C++ 运行库 , 请从 https://www.techpowerup.com/download/visual-c-redistributable-runtime-package-all-in-one/ 下载最新运行库");
+            "EngineOpenMpMissing",
+            "Could not load vcomp140.dll. Install the Microsoft Visual C++ x64 Redistributable.");
         EnsureLoadable(
             VulkanLoaderName,
-            "系统缺少 Vulkan Loader (vulkan-1.dll)。请从显卡厂商官网下载并安装支持 Vulkan 的最新显卡驱动。");
+            "EngineVulkanMissing",
+            "Could not load vulkan-1.dll. Install a Vulkan-capable driver from the GPU manufacturer.");
     }
 
-    private static void EnsureLoadable(string library_name, string error_message)
+    private static void EnsureLoadable(string library_name, string resource_key, string error_message)
     {
         var app_local_path = Path.Combine(AppContext.BaseDirectory, library_name);
         var loaded = File.Exists(app_local_path)
@@ -481,7 +487,10 @@ internal static partial class NcnnImageProcNative
 
         if (!loaded)
         {
-            throw new DllNotFoundException(error_message);
+            throw new DllNotFoundException(error_message)
+            {
+                Data = { [NcnnImageProcessor.DiagnosticResourceKey] = resource_key }
+            };
         }
 
         NativeLibrary.Free(handle);
