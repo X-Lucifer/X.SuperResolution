@@ -2,7 +2,7 @@
 param(
     [string]$Configuration = 'Release',
     [Alias('SkipFullPublish')][switch]$SkipPublish,
-    [switch]$NativeAot,
+    [switch]$NativeAot = $true,
     [string]$PublishDir,
     [string]$MakeNsisPath
 )

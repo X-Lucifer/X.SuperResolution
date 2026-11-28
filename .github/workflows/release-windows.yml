@@ -1,0 +1,94 @@
+name: Release Windows x64
+run-name: "Release ${{ github.ref_name }}"
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event.created && !github.event.deleted
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.checkout.outputs.commit }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        id: checkout
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install NSIS
+        run: choco install nsis --version=3.12.0 --yes --no-progress
+      - name: Build NativeAOT portable archives and installer
+        shell: pwsh
+        run: ./scripts/release-win-x64.ps1 -Tag $env:GITHUB_REF_NAME
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: windows-x64
+          path: artifacts/release/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          name: windows-x64
+          path: release
+      - name: Verify assets and publish GitHub Release
+        shell: bash
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILT_COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
+          packages=("X.SuperResolution-Portable-Full-$version-win-x64.7z"
+                    "X.SuperResolution-Portable-Thin-$version-win-x64.7z"
+                    "X.SuperResolution-Setup-$version-win-x64.exe")
+          checksums=("${packages[@]/%/.sha256}")
+          sha256sum --strict --check "${checksums[@]}"
+          assets=("${packages[@]}" "${checksums[@]}")
+          tagged_commit=$(gh api "repos/$GH_REPO/commits/refs/tags/$tag" --jq .sha)
+          if [[ "$tagged_commit" != "$BUILT_COMMIT" ]]; then
+            echo "Tag $tag no longer points to the built commit $BUILT_COMMIT." >&2
+            exit 1
+          fi
+
+          state=$(gh api graphql -f owner="${GH_REPO%/*}" -f repo="${GH_REPO#*/}" -f tag="$tag" \
+            -f query='query($owner:String!, $repo:String!, $tag:String!) { repository(owner:$owner, name:$repo) { release(tagName:$tag) { isDraft } } }' \
+            --jq '.data.repository.release | if . == null then "new" elif .isDraft then "draft" else "published" end')
+          case "$state" in
+            new)
+              gh release create "$tag" --verify-tag --target "$BUILT_COMMIT" --title "X.SuperResolution $tag" --generate-notes "${assets[@]}"
+              ;;
+            draft)
+              gh release upload "$tag" --clobber "${assets[@]}"
+              gh release edit "$tag" --draft=false --verify-tag
+              ;;
+            published)
+              remote=$(gh api "repos/$GH_REPO/releases/tags/$tag" --jq '.assets[] | "\(.digest | ltrimstr("sha256:"))  \(.name)"')
+              diff -u <(sha256sum "${assets[@]}" | sort) <(sort <<< "$remote")
+              ;;
+          esac

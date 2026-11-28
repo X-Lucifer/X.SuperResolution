@@ -4,45 +4,42 @@ NSIS 负责文件安装、快捷方式、注册和卸载，原生 C++ 插件负�
 
 ## 构建
 
-在仓库根目录执行以下命令，即可生成两款绿色版和两款安装包。脚本分别发布一次托管版和 NativeAOT 版，复用托管发布结果生成 Full、Thin 压缩包和托管安装包。四个固定名称的发行文件位于 `artifacts/release/`。[发行文件清单](../README.md#构建发布包)
+在仓库根目录执行以下命令，即可生成 NativeAOT 的 Full 绿色版、Thin 绿色版和 NSIS 安装包。三个包共用同一次完整发布的主程序和运行库，只有 Thin 归档会剔除模型目录。[发行文件清单与 GitHub 标签发布步骤](../README.md#构建发布包)
 
 ```powershell
 .\scripts\release-win-x64.ps1
 ```
 
-四个文件使用相同的程序版本。全部生成成功后才替换 `artifacts/release/`，上一套文件保留在同级的 `release.previous-<ID>/`。
+脚本读取 `Directory.Build.props` 的三段版本。可用 `-Tag v1.1.0` 在本地执行与 CI 相同的标签校验。三个包及对应的 SHA-256 校验文件全部生成成功后才替换 `artifacts/release/`，上一套文件保留在同级的 `release.previous-<ID>/`。
 
 单独构建安装包时，可按需运行其中一条命令。
 
 ```powershell
 .\scripts\build-installer.ps1
-# NativeAOT 完整安装包
-.\scripts\build-installer.ps1 -NativeAot
+# 托管单文件完整安装包
+.\scripts\build-installer.ps1 -NativeAot:$false
 ```
 
 需要 Windows x64、.NET 10 SDK、NSIS 3 Unicode、Visual Studio / Build Tools 的“使用 C++ 的桌面开发”工作负载及 Windows SDK。脚本自动定位 MSVC、SDK、NSIS 和可再分发的 x64 `vcomp140.dll`。单独构建安装包不需要 7-Zip；生成 Full/Thin 压缩包时需要 `7z`。
 
-默认发布自包含单文件客户端，包含 .NET 运行时、托管程序集、NCNN 和 UI 原生依赖；原生依赖由 .NET 在运行时解出。模型目录与 `vcomp140.dll` 保留在程序旁。安装界面静态链接 C++ 运行库，不依赖 WebView2。目标电脑仍需支持 Vulkan 的显卡驱动。
-
-使用 `-NativeAot` 时，.NET SDK 将应用编译为 x64 本机 EXE。NCNN、Skia、HarfBuzz、ANGLE 和 OpenMP 的 DLL 与 EXE 一起安装，并包含全部模型。两种完整安装包使用同一个应用标识，支持在同一安装目录中升级。
+默认使用 NativeAOT，NCNN、Skia、HarfBuzz、ANGLE 和 OpenMP 的 DLL 与 x64 本机 EXE 一起安装。显式选择托管模式时，自包含单文件客户端在运行时解出内嵌的原生依赖，OpenMP 仍随包分发。两种安装模式都校验并安装全部内置模型，使用同一应用标识，支持原目录升级。目标电脑需要支持 Vulkan 的显卡驱动。
 
 | 产物 | 路径 |
 | --- | --- |
-| Full 发布目录 | `artifacts/publish/win-x64-full/` |
-| Thin 发布目录 | `artifacts/publish/win-x64-thin/` |
+| 托管 Full / Thin 发布目录 | `artifacts/publish/win-x64-full/`、`artifacts/publish/win-x64-thin/` |
 | NativeAOT 完整发布目录 | `artifacts/publish/win-x64-nativeaot/` |
-| 安装包 | `artifacts/installer/X.SuperResolution-Setup-<版本>-win-x64.exe` |
+| 单独发布 NativeAOT Thin 的目录 | `artifacts/publish/win-x64-nativeaot-thin/` |
+| 托管安装包 | `artifacts/installer/X.SuperResolution-Setup-<版本>-win-x64.exe` |
 | NativeAOT 安装包 | `artifacts/installer/X.SuperResolution-Setup-<版本>-win-x64-nativeaot.exe` |
 | 校验文件 | 安装包旁的 `.exe.sha256` |
 | 自动生成内容 | `installer/generated/`，已加入 Git 忽略 |
 | NativeAOT 安装元数据和插件 | `installer/generated/nativeaot/` |
 
-复用已有的 Full 单文件发布目录：
+复用已有的完整发布目录时，需要选择与目录匹配的编译模式：
 
 ```powershell
 .\scripts\build-installer.ps1 -SkipPublish
-.\scripts\build-installer.ps1 -NativeAot -SkipPublish
-.\scripts\build-installer.ps1 -SkipFullPublish
+.\scripts\build-installer.ps1 -NativeAot:$false -SkipPublish
 .\scripts\build-installer.ps1 -SkipPublish -PublishDir 'D:\Release\SuperResolution'
 .\scripts\build-installer.ps1 -MakeNsisPath 'D:\Tools\NSIS\makensis.exe'
 ```
@@ -51,7 +48,7 @@ NSIS 负责文件安装、快捷方式、注册和卸载，原生 C++ 插件负�
 
 ```powershell
 makensis .\installer\X.SuperResolution.nsi
-makensis /DPUBLISH_FLAVOR=NativeAot .\installer\X.SuperResolution.nsi
+makensis /DPUBLISH_FLAVOR=Full .\installer\X.SuperResolution.nsi
 makensis /DPUBLISH_DIR=D:\Release\SuperResolution .\installer\X.SuperResolution.nsi
 ```
 
@@ -65,7 +62,7 @@ makensis /DPUBLISH_DIR=D:\Release\SuperResolution .\installer\X.SuperResolution.
 | `Generated.Theme.h` | 从 `WorkbenchColors.axaml` 生成两套主题的 23 个语义颜色 |
 | `build-info.json` | 记录确切安装包路径、版本、单文件／自包含状态、文件数量与大小 |
 
-版本取自发布 EXE，支持 `AssemblyVersion=1.0.*`。Full 模式读取 .NET bundle 清单及内嵌运行配置。NativeAOT 模式通过 MSVC 的 `dumpbin /exports` 校验 EXE 的 `DotNetRuntimeDebugHeader` 导出，并检查旁置 DLL 的 PE 架构。两种模式都会校验 x64、OpenMP，以及三个引擎全部内置模型的参数和权重文件。
+生成安装器元数据前，脚本核对发布 EXE 的产品版本、文件版本与项目的 `Version`。安装界面与 Windows 卸载项使用三段产品版本。托管模式读取 .NET bundle 清单及内嵌运行配置。NativeAOT 模式通过 MSVC 的 `dumpbin /exports` 校验 EXE 的 `DotNetRuntimeDebugHeader` 导出，并检查旁置 DLL 的 PE 架构。两种模式都会检查 x64、OpenMP，以及三个引擎全部内置模型的参数和权重文件。
 
 ## 界面与安装行为
 
@@ -82,13 +79,15 @@ makensis /DPUBLISH_DIR=D:\Release\SuperResolution .\installer\X.SuperResolution.
 
 ```powershell
 .\scripts\publish-win-x64-full.ps1
-.\scripts\publish-win-x64-full.ps1 -NativeAot
 .\scripts\publish-win-x64-thin.ps1
+# 可选的托管单文件模式
+.\scripts\publish-win-x64-full.ps1 -NativeAot:$false
+.\scripts\publish-win-x64-thin.ps1 -NativeAot:$false
 # 仅发布，不创建 7z
 .\scripts\publish-win-x64-full.ps1 -SkipArchive
 ```
 
-单独发布时，三种模式分别写入上表所列的发布目录，压缩包位于 `artifacts/packages/`。Full 与 Thin 都使用自包含的托管单文件程序，Thin 只省去模型。NativeAOT 完整包使用独立的编译缓存，归档名为 `X.SuperResolution-win-x64-nativeaot.7z`。发布成功并通过验证后，旧目录会重命名为 `.previous-<ID>` 备份。
+单独发布时，输出写入上表对应目录，压缩包位于 `artifacts/packages/`。默认的完整包与精简包分别为 `X.SuperResolution-win-x64-nativeaot.7z` 和 `X.SuperResolution-win-x64-nativeaot-thin.7z`。NativeAOT 使用独立的编译缓存。发布成功并通过验证后，旧目录会重命名为 `.previous-<ID>` 备份。
 
 ## 静默安装与卸载
 
@@ -104,9 +103,9 @@ makensis /DPUBLISH_DIR=D:\Release\SuperResolution .\installer\X.SuperResolution.
 生成元数据后可编译同源预览程序：
 
 ```powershell
-.\installer\Build-NsisSkin.ps1 -Preview
-.\installer\generated\InstallerSkinPreview.exe
-.\installer\generated\InstallerSkinPreview.exe --render .\artifacts\installer-preview
+.\installer\Build-NsisSkin.ps1 -OutputDir .\installer\generated\nativeaot -Preview
+.\installer\generated\nativeaot\InstallerSkinPreview.exe
+.\installer\generated\nativeaot\InstallerSkinPreview.exe --render .\artifacts\installer-preview
 ```
 
 预览模式不安装、注册或卸载应用，使用演示数据展示交互；`--render` 输出两套主题的各步骤与 100% / 150% 缩放图像。安装包未配置数字签名，正式发布可使用发布方证书签名。

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Full','Thin','NativeAot')][string]$Flavor = 'Full',
+    [ValidateSet('Full','Thin','NativeAot','NativeAot-Thin')][string]$Flavor = 'NativeAot',
     [string]$Configuration = 'Release',
     [switch]$SkipArchive,
     [version]$AssemblyVersion
@@ -12,13 +12,13 @@ $repoRoot = Split-Path -Parent $PSScriptRoot
 $publishParent = Join-Path $repoRoot 'artifacts\publish'
 $publishDir = Join-Path $publishParent ('win-x64-' + $Flavor.ToLowerInvariant())
 $stagingDir = $publishDir + '.staging-' + [Guid]::NewGuid().ToString('N')
-$includeModels = $Flavor -ne 'Thin'
+$includeModels = $Flavor -in 'Full', 'NativeAot'
 $vcompPath = & (Join-Path $PSScriptRoot 'Resolve-Vcomp140.ps1')
 
 Write-Host "Publishing $Flavor Windows x64 application..."
 $properties = @("-p:IncludeModels=$($includeModels.ToString().ToLowerInvariant())", '-p:CopyOutputSymbolsToPublishDirectory=false', '-p:DebugType=None', '-p:DebugSymbols=false', '-p:AvaloniaBuildServicesEnabled=false')
 if ($AssemblyVersion) { $properties += "-p:AssemblyVersion=$AssemblyVersion" }
-if ($Flavor -eq 'NativeAot') {
+if ($Flavor -in 'NativeAot', 'NativeAot-Thin') {
     # Keep the managed restore graph and compiler outputs independent of ILC and its trimming configuration.
     $properties += @('-p:PublishAot=true', '--artifacts-path', (Join-Path $repoRoot 'artifacts\build-nativeaot'))
 } else {

@@ -1,8 +1,9 @@
 [CmdletBinding()]
-param([string]$Configuration = 'Release')
+param([string]$Configuration = 'Release', [string]$Tag)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$version = & (Join-Path $PSScriptRoot 'Get-ReleaseVersion.ps1') -Tag $Tag -Configuration $Configuration
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $artifacts = Join-Path $repoRoot 'artifacts'
 $release = Join-Path $artifacts 'release'
@@ -12,29 +13,36 @@ $previous = Join-Path $artifacts "release.previous-$runId"
 $publish = Join-Path $PSScriptRoot 'Publish-Windows.ps1'
 $archive = Join-Path $PSScriptRoot 'New-WindowsArchive.ps1'
 $installer = Join-Path $PSScriptRoot 'build-installer.ps1'
-$managedDir = Join-Path $artifacts 'publish\win-x64-full'
-$generated = Join-Path $repoRoot 'installer\generated'
+$publishDir = Join-Path $artifacts 'publish\win-x64-nativeaot'
+$buildInfo = Join-Path $repoRoot 'installer\generated\nativeaot\build-info.json'
+
+function Assert-ReleaseVersion([string]$Path) {
+    $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($Path)
+    $fileVersion = '{0}.{1}.{2}.{3}' -f $info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart
+    if ($fileVersion -cne "$version.0" -or $info.ProductVersion -cne $version) {
+        throw "Expected file version $version.0 and product version $version in $Path. Got $fileVersion and $($info.ProductVersion)."
+    }
+}
 
 [IO.Directory]::CreateDirectory($artifacts) | Out-Null
 $lock = [IO.FileStream]::new((Join-Path $artifacts 'release-win-x64.lock'), [IO.FileMode]::OpenOrCreate,
     [IO.FileAccess]::ReadWrite, [IO.FileShare]::None, 4096, [IO.FileOptions]::DeleteOnClose)
 try {
     [IO.Directory]::CreateDirectory($staging) | Out-Null
-    & $publish -Flavor Full -Configuration $Configuration -SkipArchive
-    foreach ($flavor in 'full', 'thin') {
-        $name = "X.SuperResolution-win-x64-$flavor.7z"
-        & $archive -PublishDir $managedDir -Archive (Join-Path $staging $name) -ExcludeModels:($flavor -eq 'thin')
+    & $publish -Flavor NativeAot -Configuration $Configuration -SkipArchive
+    Assert-ReleaseVersion (Join-Path $publishDir 'X.SuperResolution.exe')
+    foreach ($flavor in 'Full', 'Thin') {
+        $name = "X.SuperResolution-Portable-$flavor-$version-win-x64.7z"
+        & $archive -PublishDir $publishDir -Archive (Join-Path $staging $name) -ExcludeModels:($flavor -eq 'Thin')
     }
-    & $installer -Configuration $Configuration -SkipPublish
-    $managed = Get-Content -LiteralPath (Join-Path $generated 'build-info.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    Copy-Item -LiteralPath $managed.InstallerPath -Destination (Join-Path $staging 'X.SuperResolution-win-x64.exe')
-
-    # Both deployment modes belong to the same release, including projects using a wildcard assembly version.
-    & $publish -Flavor NativeAot -Configuration $Configuration -SkipArchive -AssemblyVersion $managed.Version
     & $installer -Configuration $Configuration -SkipPublish -NativeAot
-    $native = Get-Content -LiteralPath (Join-Path $generated 'nativeaot\build-info.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($native.Version -ne $managed.Version) { throw "Installer versions differ: $($managed.Version) / $($native.Version)." }
-    Copy-Item -LiteralPath $native.InstallerPath -Destination (Join-Path $staging 'X.SuperResolution-win-x64-NativeAOT.exe')
+    $build = Get-Content -LiteralPath $buildInfo -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert-ReleaseVersion $build.InstallerPath
+    Copy-Item -LiteralPath $build.InstallerPath -Destination (Join-Path $staging "X.SuperResolution-Setup-$version-win-x64.exe")
+    foreach ($file in @(Get-ChildItem -LiteralPath $staging -File)) {
+        $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        [IO.File]::WriteAllText(($file.FullName + '.sha256'), "$hash  $($file.Name)`n", [Text.UTF8Encoding]::new($false))
+    }
 
     # Publish the set together; keep the previous release available for rollback.
     if ([IO.Directory]::Exists($release)) { [IO.Directory]::Move($release, $previous) }
@@ -42,7 +50,7 @@ try {
         if ([IO.Directory]::Exists($previous)) { [IO.Directory]::Move($previous, $release) }
         throw
     }
-    Write-Host "Release $($managed.Version): $release"
+    Write-Host "Release ${version}: $release"
     Get-ChildItem -LiteralPath $release -File | ForEach-Object { Write-Host "  $($_.Name)" }
 } finally {
     try {

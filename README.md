@@ -31,9 +31,7 @@
 
 当前仓库面向 **Windows 10 / 11 x64** 提供发布脚本，使用 **.NET 10**。目标电脑需要支持 Vulkan 的 GPU 及相应的 x64 显卡驱动。
 
-两款绿色版均内置 .NET 运行时和所需的原生运行库，解压后即可启动 `X.SuperResolution.exe`。Full 随附全部内置模型，Thin 只省去模型文件。使用 Thin 处理图片前，将所需引擎的模型目录放到主程序旁。
-
-托管版和 NativeAOT 安装包均包含全部内置模型。NativeAOT 将应用预编译为原生 EXE，NCNN、OpenMP 和图形库以 DLL 随包分发。
+GitHub Release 的两款绿色版和 NSIS 安装包均使用 NativeAOT，目标电脑无需安装 .NET。主程序随附 NCNN、OpenMP 和图形库 DLL。Full 绿色版与安装包包含全部内置模型。Thin 绿色版适合已有模型的用户，解压后将所需引擎的模型目录放到 `X.SuperResolution.exe` 旁即可处理图片。
 
 ## 快速开始
 
@@ -91,22 +89,30 @@ dotnet run --project .\X.SuperResolution\X.SuperResolution.csproj --no-build
 
 ## 构建发布包
 
-准备 .NET 10 SDK、7-Zip、NSIS 3 Unicode、MSVC C++ 桌面开发工具和 Windows SDK。在仓库根目录运行以下命令即可发布。
+GitHub Actions 只在推送新建的 `v主版本.次版本.修订号` 标签时启动 Windows x64 发布构建。[Directory.Build.props](Directory.Build.props) 的 `<Version>` 是版本来源。标签须与该提交的版本完全一致，各段使用无前导零的十进制整数。应用关于页显示带 `v` 的三段版本，应用和安装包的 Windows 产品版本使用三段，文件版本末尾补 `.0`。
 
-```powershell
-.\scripts\release-win-x64.ps1
+例如，待发布的提交已合入并检出，且 `<Version>` 为 `1.1.0` 时，在该提交上执行以下命令：
+
+```bash
+git tag -a v1.1.0 -m "Release v1.1.0"
+git push origin refs/tags/v1.1.0
 ```
 
-四个发行文件都在 `artifacts/release/` 目录下。
+工作流从标签对应的源码编译一次 NativeAOT，生成下列三个包和各自的 `.sha256` 校验文件，通过校验后发布到 GitHub Releases。[发布工作流](.github/workflows/release-windows.yml)
 
-| 文件名 | 内容 |
+| 发行文件（以 1.1.0 为例） | 内容 |
 | --- | --- |
-| `X.SuperResolution-win-x64-full.7z` | 含全部内置模型的绿色版 |
-| `X.SuperResolution-win-x64-thin.7z` | 仅省去模型的绿色版 |
-| `X.SuperResolution-win-x64.exe` | 含全部内置模型的托管版安装包 |
-| `X.SuperResolution-win-x64-NativeAOT.exe` | 含全部内置模型的 NativeAOT 安装包 |
+| `X.SuperResolution-Portable-Thin-1.1.0-win-x64.7z` | 主程序和运行库，模型由用户提供 |
+| `X.SuperResolution-Portable-Full-1.1.0-win-x64.7z` | 主程序、运行库和全部内置模型 |
+| `X.SuperResolution-Setup-1.1.0-win-x64.exe` | NSIS 安装包，始终包含全部内置模型 |
 
-单独生成一种包或复用已有发布目录的命令见[安装包构建说明](installer/README.md)。
+本地可使用相同的打包入口。准备 .NET 10 SDK、7-Zip、NSIS 3 Unicode、MSVC C++ 桌面开发工具和 Windows SDK，在仓库根目录执行：
+
+```powershell
+.\scripts\release-win-x64.ps1 -Tag v1.1.0
+```
+
+本地省略 `-Tag` 时直接采用项目版本，生成的文件位于 `artifacts/release/`。单独生成一种包、选择托管模式或复用已有发布目录的命令见[安装包构建说明](installer/README.md)。
 
 ## 常见问题
 

@@ -3,7 +3,7 @@ param(
     [string]$ProjectPath,
     [string]$PublishDir,
     [string]$Configuration = 'Release',
-    [ValidateSet('Full','NativeAot')][string]$PublishFlavor = 'Full',
+    [ValidateSet('Full','NativeAot')][string]$PublishFlavor = 'NativeAot',
     [string]$OutputDir
 )
 
@@ -29,7 +29,7 @@ $publish = (Resolve-Path -LiteralPath $PublishDir).Path.TrimEnd('\')
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $output = [IO.Path]::GetFullPath($OutputDir)
 New-Item -ItemType Directory -Path $output -Force | Out-Null
-$propertyNames = 'AssemblyName,Product,Company,Authors,Copyright,RepositoryUrl,ApplicationIcon,TargetFramework'
+$propertyNames = 'AssemblyName,Product,Company,Authors,Copyright,RepositoryUrl,ApplicationIcon,Version'
 $evaluated = & dotnet msbuild $project -nologo "-getProperty:$propertyNames" "-property:Configuration=$Configuration"
 if ($LASTEXITCODE -ne 0) { throw 'MSBuild property evaluation failed.' }
 $properties = (($evaluated -join "`n") | ConvertFrom-Json).Properties
@@ -39,8 +39,11 @@ if (-not (Test-Path -LiteralPath $exe)) { throw "Published executable not found:
 . (Join-Path $PSScriptRoot 'Test-WindowsPublish.ps1')
 Test-WindowsPublish -PublishDir $publish -AssemblyName $properties.AssemblyName -Flavor $PublishFlavor
 $versionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-$version = '{0}.{1}.{2}.{3}' -f $versionInfo.FileMajorPart, $versionInfo.FileMinorPart, $versionInfo.FileBuildPart, $versionInfo.FilePrivatePart
-if ($version -eq '0.0.0.0') { throw 'Published executable has no usable file version.' }
+$version = $properties.Version
+$fileVersion = '{0}.{1}.{2}.{3}' -f $versionInfo.FileMajorPart, $versionInfo.FileMinorPart, $versionInfo.FileBuildPart, $versionInfo.FilePrivatePart
+if ($versionInfo.ProductVersion -cne $version -or $fileVersion -cne "$version.0") {
+    throw "Published executable version does not match the project. Expected ProductVersion=$version and FileVersion=$version.0."
+}
 $installerDir = Join-Path $repoRoot 'artifacts\installer'
 New-Item -ItemType Directory -Path $installerDir -Force | Out-Null
 $suffix = if ($PublishFlavor -eq 'NativeAot') { '-nativeaot' } else { '' }
@@ -59,7 +62,7 @@ $metadata = [ordered]@{
     APP_PRODUCT = $properties.Product
     APP_EXE = $exeName
     APP_VERSION = $version
-    APP_VERSION4 = $version
+    APP_VERSION4 = $fileVersion
     APP_COMPANY = $properties.Company
     APP_AUTHORS = $properties.Authors
     APP_COPYRIGHT = $properties.Copyright

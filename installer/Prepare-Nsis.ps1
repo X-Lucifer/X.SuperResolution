@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [string]$PublishDir,
-    [ValidateSet('Full','NativeAot')][string]$PublishFlavor = 'Full',
+    [ValidateSet('Full','NativeAot')][string]$PublishFlavor = 'NativeAot',
     [string]$OutputDir,
     [string]$Configuration = 'Release',
     [Parameter(Mandatory = $true)][string]$NsisDir

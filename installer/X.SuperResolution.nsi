@@ -7,7 +7,7 @@ SetCompressorDictSize 32
 !cd "${__FILEDIR__}"
 
 !ifndef PUBLISH_FLAVOR
-    !define PUBLISH_FLAVOR "Full"
+    !define PUBLISH_FLAVOR "NativeAot"
 !endif
 !if "${PUBLISH_FLAVOR}" == "NativeAot"
     !define GENERATED_DIR "generated\nativeaot"
@@ -54,7 +54,7 @@ VIAddVersionKey /LANG=2052 "ProductName" "${APP_PRODUCT}"
 VIAddVersionKey /LANG=2052 "CompanyName" "${APP_COMPANY}"
 VIAddVersionKey /LANG=2052 "LegalCopyright" "${APP_COPYRIGHT}"
 VIAddVersionKey /LANG=2052 "FileDescription" "${APP_NAME} 安装程序"
-VIAddVersionKey /LANG=2052 "FileVersion" "${APP_VERSION}"
+VIAddVersionKey /LANG=2052 "FileVersion" "${APP_VERSION4}"
 VIAddVersionKey /LANG=2052 "ProductVersion" "${APP_VERSION}"
 
 !define APP_REGKEY "Software\${APP_NAME}"
