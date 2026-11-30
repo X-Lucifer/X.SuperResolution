@@ -3,56 +3,127 @@ using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.Input;
 using X.SuperResolution.Engine;
 using X.SuperResolution.Model;
+using X.SuperResolution.Services;
 using static X.SuperResolution.Services.LocalizationService;
 
 namespace X.SuperResolution.ViewModels;
 
 public partial class MainWindowViewModel
 {
-    // The dispatcher owns the queue, output reservations and observable row state.
-    private readonly HashSet<TaskItem> _active_tasks = [];
-    private IReadOnlyList<TaskItem> _batch_items = [];
+    // The dispatcher owns the queue and observable row state.
+    private readonly Dictionary<TaskItem, CancellationTokenSource> _active_tasks = [];
+    private readonly HashSet<TaskItem> _waitingTasks = [];
+    private BatchOutputFiles _batchOutputFiles;
+    private readonly Queue<(TaskItem[] Items, ProcessingSettings Settings)> _scheduledBatches = [];
+    private Task _processingTask = Task.CompletedTask;
 
     [RelayCommand(CanExecute = nameof(CanStartTask))]
-    private async Task StartTask(CancellationToken token)
+    private Task StartTask(CancellationToken token)
     {
-        if (!CanStartTask)
+        return CanStartTask
+            ? ScheduleBatch(TaskList.Where(task => task.IsSelected && !task.IsCompleted), token)
+            : Task.CompletedTask;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRestartSelectedTasks))]
+    private Task RestartSelectedTasks(CancellationToken token)
+    {
+        return CanRestartSelectedTasks
+            ? ScheduleBatch(TaskList.Where(task => task.IsSelected), token)
+            : Task.CompletedTask;
+    }
+
+    private bool CanRestartTask(TaskItem item) => item is { IsCompleted: true } && _queuedTasks.Contains(item)
+        && !_active_tasks.ContainsKey(item) && (!IsProcessing || !_current_task_cts.IsCancellationRequested);
+
+    [RelayCommand(CanExecute = nameof(CanRestartTask), AllowConcurrentExecutions = true)]
+    private Task RestartTask(TaskItem item)
+    {
+        return CanRestartTask(item) ? ScheduleBatch([item], CancellationToken.None) : Task.CompletedTask;
+    }
+
+    private Task ScheduleBatch(IEnumerable<TaskItem> tasks, CancellationToken token)
+    {
+        var settings = CreateProcessingSettings();
+        if (!ValidateProcessingSettings(settings))
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        var settings = CreateProcessingSettings();
-        var pending = TaskList.Where(task => !IsTaskCompleted(task)).OrderBy(task => task.FileSize).ToArray();
+        var pending = tasks.OrderBy(task => task.FileSize).ToArray();
+        foreach (var item in pending)
+        {
+            _waitingTasks.Add(item);
+            item.ResetTiming();
+            item.Progress = 0;
+            item.StatusKey = "QueueWaiting";
+        }
+
+        _scheduledBatches.Enqueue((pending, settings));
+        if (!IsProcessing)
+        {
+            _processingTask = ProcessScheduledBatchesAsync(token);
+        }
+        else
+        {
+            NotifyTaskControlStateChanged();
+        }
+
+        return _processingTask;
+    }
+
+    private async Task ProcessScheduledBatchesAsync(CancellationToken token)
+    {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         _current_task_cts = cancellation;
-        _batch_items = pending;
         _stop_requested = false;
         IsProcessing = true;
         NotifyTaskControlStateChanged();
+        try
+        {
+            while (!cancellation.IsCancellationRequested && _scheduledBatches.TryDequeue(out var batch))
+            {
+                var pending = batch.Items.Where(item => _queuedTasks.Contains(item) && _waitingTasks.Contains(item)).ToArray();
+                if (pending.Length > 0)
+                {
+                    await RunBatchAsync(pending, batch.Settings, cancellation.Token);
+                }
+            }
+        }
+        finally
+        {
+            // A stop also withdraws single-row reruns requested while another batch was busy.
+            while (_scheduledBatches.TryDequeue(out var batch))
+            {
+                foreach (var item in batch.Items)
+                {
+                    item.StatusKey = _stop_requested ? "QueueStopped" : "QueueCancelled";
+                }
+            }
 
+            _current_task_cts = null;
+            _waitingTasks.Clear();
+            IsProcessing = false;
+            NotifyTaskControlStateChanged();
+        }
+    }
+
+    private async Task RunBatchAsync(TaskItem[] pending, ProcessingSettings settings, CancellationToken token)
+    {
         NcnnImageProcessor processor = null;
         var batch_started = false;
         var completed = 0;
         try
         {
-            if (!ValidateProcessingSettings(settings))
-            {
-                return;
-            }
-
-            var output_paths = ReserveOutputPaths(pending, settings);
-            foreach (var item in pending)
-            {
-                item.ResetTiming();
-                item.Progress = 0;
-                item.StatusKey = "QueueWaiting";
-            }
-
+            var outputFiles = new BatchOutputFiles(TaskList, settings.OutputDirectory, settings.OutputSuffix,
+                settings.OutputFormat, settings.OverwriteExistingFiles);
+            _batchOutputFiles = outputFiles;
+            var output_paths = await Task.Run(() => outputFiles.Reserve(pending, token), token);
             StartBatchTiming(DateTime.Now);
             batch_started = true;
             AppendLog(Text("QueueStart"));
-            processor = await Task.Run(() => new NcnnImageProcessor(), cancellation.Token);
-            var version = await Task.Run(NcnnImageProcessor.GetVersion, cancellation.Token);
+            processor = await Task.Run(() => new NcnnImageProcessor(), token);
+            var version = await Task.Run(NcnnImageProcessor.GetVersion, token);
             AppendLog(Text("QueueEngineReady", version));
 
             var waiting = new Queue<TaskItem>(pending);
@@ -67,27 +138,31 @@ public partial class MainWindowViewModel
 
             async Task RunWorkerAsync()
             {
-                while (!cancellation.IsCancellationRequested && waiting.TryDequeue(out var item))
+                while (!token.IsCancellationRequested && waiting.TryDequeue(out var item))
                 {
                     // Users can remove waiting rows and add images for the next batch.
-                    if (!TaskList.Contains(item))
+                    if (!_waitingTasks.Remove(item) || !_queuedTasks.Contains(item))
                     {
                         continue;
                     }
 
-                    if (await ProcessItemAsync(processor, item, output_paths[item], settings, cancellation.Token))
+                    if (await ProcessItemAsync(processor, item, outputFiles, output_paths[item], settings, token))
                     {
                         completed++;
                     }
                 }
             }
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             // Cancellation during native initialization has no active image.
         }
         catch (Exception ex)
         {
+            foreach (var item in pending.Where(item => item.StatusKey == "QueueWaiting"))
+            {
+                item.StatusKey = "QueueFailed";
+            }
             AppendLog(Text("QueueError", FormatEngineError(ex)));
         }
         finally
@@ -101,7 +176,15 @@ public partial class MainWindowViewModel
             }
             finally
             {
-                if (cancellation.IsCancellationRequested)
+                foreach (var item in pending)
+                {
+                    // A completed row may already be waiting for a separately requested rerun.
+                    if (item.StatusKey is "QueueFailed" or "QueueStopped" or "QueueCancelled")
+                    {
+                        _waitingTasks.Remove(item);
+                    }
+                }
+                if (token.IsCancellationRequested)
                 {
                     foreach (var item in pending.Where(item => item.StatusKey is "QueueWaiting" or "QueueStopping"))
                     {
@@ -109,55 +192,23 @@ public partial class MainWindowViewModel
                     }
                 }
 
-                _current_task_cts = null;
-                _batch_items = [];
-                IsProcessing = false;
+                _batchOutputFiles = null;
                 if (batch_started)
                 {
                     StopBatchTiming(DateTime.Now);
                     AppendLog(Text("QueueSummary", completed, pending.Length, settings.OutputDirectory));
                 }
-
-                NotifyTaskControlStateChanged();
             }
         }
     }
 
-    private Dictionary<TaskItem, string> ReserveOutputPaths(IEnumerable<TaskItem> pending, ProcessingSettings settings)
+    private async Task<bool> ProcessItemAsync(NcnnImageProcessor processor, TaskItem item, BatchOutputFiles outputFiles,
+        BatchOutputFiles.Destination destination, ProcessingSettings settings, CancellationToken batchToken)
     {
-        // Never overwrite a batch input. Reserve final names in queue order so the
-        // same input names get stable output names regardless of worker completion.
-        var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in TaskList)
-        {
-            reserved.Add(Path.GetFullPath(item.Path));
-            if (item.CompletedOutputPath != null)
-            {
-                reserved.Add(item.CompletedOutputPath);
-            }
-        }
-
-        var paths = new Dictionary<TaskItem, string>();
-        foreach (var item in pending)
-        {
-            var stem = Path.GetFileNameWithoutExtension(item.Path) + settings.OutputSuffix;
-            var file_name = $"{stem}.{settings.OutputFormat}";
-            var path = Path.Combine(settings.OutputDirectory, file_name);
-            for (var index = 2; !reserved.Add(path); index++)
-            {
-                path = Path.Combine(settings.OutputDirectory, $"{stem}_{index}.{settings.OutputFormat}");
-            }
-
-            paths.Add(item, path);
-        }
-
-        return paths;
-    }
-
-    private async Task<bool> ProcessItemAsync(NcnnImageProcessor processor, TaskItem item, string output_path,
-        ProcessingSettings settings, CancellationToken token)
-    {
-        _active_tasks.Add(item);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(batchToken);
+        var token = cancellation.Token;
+        _active_tasks.Add(item, cancellation);
+        RemoveSelectedTasksCommand.NotifyCanExecuteChanged();
         item.StatusKey = "QueueProcessing";
         item.StartTiming(DateTime.Now);
         AppendLog(Text("QueueItemStart", item.Name));
@@ -197,9 +248,10 @@ public partial class MainWindowViewModel
             }
 
             token.ThrowIfCancellationRequested();
-            await Task.Run(() => File.Move(temporary_path, output_path, true), token);
+            var output_path = await Task.Run(() => outputFiles.Publish(temporary_path, destination, token), token);
             published = true;
             item.CompletedOutputPath = output_path;
+            item.CompletedOutputBasePath = destination.BasePath;
             item.Progress = 100;
             item.StatusKey = "QueueCompleted";
             AppendLog(Text("QueueItemCompleted", item.Name, output_path));
@@ -207,7 +259,7 @@ public partial class MainWindowViewModel
         }
         catch (OperationCanceledException)
         {
-            item.StatusKey = _stop_requested ? "QueueStopped" : "QueueCancelled";
+            item.StatusKey = _stop_requested || item.StatusKey == "QueueStopping" ? "QueueStopped" : "QueueCancelled";
             AppendLog(Text("QueueItemState", item.Name, item.Status));
         }
         catch (Exception ex)
@@ -219,7 +271,13 @@ public partial class MainWindowViewModel
         {
             accept_progress = false;
             _active_tasks.Remove(item);
+            RemoveSelectedTasksCommand.NotifyCanExecuteChanged();
+            CancelTaskCommand.NotifyCanExecuteChanged();
             item.StopTiming(DateTime.Now);
+            if (item.IsCompleted)
+            {
+                RestartTaskCommand.NotifyCanExecuteChanged();
+            }
             try
             {
                 if (!published)
@@ -279,6 +337,9 @@ public partial class MainWindowViewModel
         }
     }
 
+    private bool CanStopItem(TaskItem item) => _waitingTasks.Contains(item) ||
+        (_active_tasks.TryGetValue(item, out var cancellation) && !cancellation.IsCancellationRequested && !item.IsCompleted);
+
     [RelayCommand(CanExecute = nameof(CanCancelTask))]
     private async Task CancelTask()
     {
@@ -287,36 +348,45 @@ public partial class MainWindowViewModel
             return;
         }
 
-        _stop_requested = true;
-        foreach (var item in _batch_items)
+        var selected = TaskList.Where(item => item.IsSelected && CanStopItem(item)).ToArray();
+        var cancellations = new List<Task>();
+        foreach (var item in selected)
         {
-            if (_active_tasks.Contains(item) && !IsTaskCompleted(item))
-            {
-                item.StatusKey = "QueueStopping";
-            }
-            else if (item.StatusKey == "QueueWaiting")
+            if (_waitingTasks.Remove(item))
             {
                 item.StatusKey = "QueueStopped";
             }
+            else if (_active_tasks.TryGetValue(item, out var cancellation))
+            {
+                item.StatusKey = "QueueStopping";
+                cancellations.Add(cancellation.CancelAsync());
+            }
+        }
+
+        if (!TaskList.Any(CanStopItem))
+        {
+            _stop_requested = true;
+            cancellations.Add(_current_task_cts.CancelAsync());
         }
 
         NotifyTaskControlStateChanged();
-        AppendLog(Text("QueueStopRequested"));
-        await _current_task_cts.CancelAsync();
+        AppendLog(Text("QueueSelectedStopRequested", selected.Length));
+        await Task.WhenAll(cancellations);
     }
 
     public async Task StopProcessingAsync()
     {
-        var running = StartTaskCommand.ExecutionTask;
-        if (CanCancelTask)
+        var running = _processingTask;
+        if (IsProcessing && !_stop_requested)
         {
-            await CancelTask();
+            _stop_requested = true;
+            var cancellation = _current_task_cts;
+            NotifyTaskControlStateChanged();
+            AppendLog(Text("QueueStopRequested"));
+            await cancellation.CancelAsync();
         }
 
-        if (running != null)
-        {
-            await running;
-        }
+        await running;
     }
 
     public void RefreshTaskLanguage()
@@ -325,11 +395,6 @@ public partial class MainWindowViewModel
         {
             item.RefreshStatus();
         }
-    }
-
-    private static bool IsTaskCompleted(TaskItem task)
-    {
-        return task.StatusKey == "QueueCompleted";
     }
 
     private static string FormatEngineError(Exception error)

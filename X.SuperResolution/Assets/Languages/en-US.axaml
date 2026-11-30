@@ -2,6 +2,15 @@
                     xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:system="clr-namespace:System;assembly=mscorlib">
+    <system:String x:Key="SelectAllTasks">Select all</system:String>
+    <system:String x:Key="InvertTaskSelection">Invert selection</system:String>
+    <system:String x:Key="SelectAllTasksHint">Select or clear the entire queue (Ctrl+A to select all)</system:String>
+    <system:String x:Key="TaskSelectionCountHint">Selected tasks / total tasks</system:String>
+    <system:String x:Key="RemoveSelectedTasks">Remove tasks</system:String>
+    <system:String x:Key="RestartSelectedTasks">Restart</system:String>
+    <system:String x:Key="RestartSingleTask">Restart this task with the current settings</system:String>
+    <system:String x:Key="StartSelectedTasksHint">Start the selected unfinished tasks</system:String>
+    <system:String x:Key="StopSelectedTasksHint">Stop the selected running or queued tasks</system:String>
     <system:String x:Key="ThemePickerTitle">Color themes</system:String>
     <system:String x:Key="SettingsNavLabel">Settings</system:String>
     <system:String x:Key="SettingsGeneral">General</system:String>
@@ -150,6 +159,8 @@
     <system:String x:Key="QueueCleared">Task queue cleared</system:String>
     <system:String x:Key="QueueCannotRemove">Cannot remove the running task {0}</system:String>
     <system:String x:Key="QueueRemoved">Removed {0}</system:String>
+    <system:String x:Key="QueueRemovedCount">Removed {0} selected tasks</system:String>
+    <system:String x:Key="QueueSelectedStopRequested">Requested a stop for {0} selected tasks</system:String>
     <system:String x:Key="QueueModelDirectoryMissing">Model directory not found: {0}</system:String>
     <system:String x:Key="QueueModelFilesMissing">Required model files could not be found: {0}, {1}</system:String>
     <system:String x:Key="QueueModelParamsMissing">Model directory {0} contains no .param files</system:String>
@@ -170,4 +181,6 @@
     <system:String x:Key="EngineRequiresX64">The NCNN Vulkan engine requires an x64 process. The current architecture is {0}. Use the win-x64 package.</system:String>
     <system:String x:Key="EngineOpenMpMissing">Could not load vcomp140.dll. Install the Microsoft Visual C++ x64 Redistributable.</system:String>
     <system:String x:Key="EngineVulkanMissing">Could not load vulkan-1.dll. Install a Vulkan-capable driver from the GPU manufacturer.</system:String>
+    <system:String x:Key="OverwriteExistingFiles">Overwrite existing output files</system:String>
+    <system:String x:Key="OverwriteExistingFilesHint">When off, existing files are kept and new outputs get numbered filenames.</system:String>
 </ResourceDictionary>

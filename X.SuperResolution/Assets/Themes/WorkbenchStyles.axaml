@@ -242,16 +242,6 @@
         <Setter Property="Height" Value="36" />
         <Setter Property="MinHeight" Value="36" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-    </Style>
-    <Style Selector="Button.IconAction:pointerover">
-        <Setter Property="Background" Value="{DynamicResource HoverSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-    </Style>
-    <Style Selector="Button.IconAction:pressed">
-        <Setter Property="Background" Value="{DynamicResource PressedSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="Button.ActionButton">
         <Setter Property="Height" Value="42" />

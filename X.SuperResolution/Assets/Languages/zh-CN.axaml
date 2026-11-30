@@ -2,6 +2,15 @@
                     xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:system="clr-namespace:System;assembly=mscorlib">
+    <system:String x:Key="SelectAllTasks">全选</system:String>
+    <system:String x:Key="InvertTaskSelection">反选</system:String>
+    <system:String x:Key="SelectAllTasksHint">勾选或取消勾选整个队列（Ctrl+A 全选）</system:String>
+    <system:String x:Key="TaskSelectionCountHint">已勾选任务数 / 任务总数</system:String>
+    <system:String x:Key="RemoveSelectedTasks">移除任务</system:String>
+    <system:String x:Key="RestartSelectedTasks">重新开始</system:String>
+    <system:String x:Key="RestartSingleTask">使用当前参数重新运行此任务</system:String>
+    <system:String x:Key="StartSelectedTasksHint">开始增强勾选的未完成任务</system:String>
+    <system:String x:Key="StopSelectedTasksHint">停止勾选的运行中或等待中的任务</system:String>
     <system:String x:Key="ThemePickerTitle">主题配色</system:String>
     <system:String x:Key="SettingsNavLabel">设置</system:String>
     <system:String x:Key="SettingsGeneral">通用</system:String>
@@ -148,6 +157,8 @@
     <system:String x:Key="QueueCancelled">已取消</system:String>
     <system:String x:Key="QueueFailed">失败</system:String>
     <system:String x:Key="QueueCleared">已清空任务列表</system:String>
+    <system:String x:Key="QueueRemovedCount">已移除 {0} 个选中的任务</system:String>
+    <system:String x:Key="QueueSelectedStopRequested">已请求停止 {0} 个选中的任务</system:String>
     <system:String x:Key="QueueCannotRemove">无法移除正在执行的任务 {0}</system:String>
     <system:String x:Key="QueueRemoved">已移除 {0}</system:String>
     <system:String x:Key="QueueModelDirectoryMissing">找不到模型目录 {0}</system:String>
@@ -170,4 +181,6 @@
     <system:String x:Key="EngineRequiresX64">NCNN Vulkan 引擎需要 x64 进程。当前进程架构为 {0}，请使用 win-x64 发布包。</system:String>
     <system:String x:Key="EngineOpenMpMissing">无法加载 vcomp140.dll。请安装 Microsoft Visual C++ x64 可再发行组件。</system:String>
     <system:String x:Key="EngineVulkanMissing">无法加载 vulkan-1.dll。请安装显卡厂商提供的支持 Vulkan 的驱动程序。</system:String>
+    <system:String x:Key="OverwriteExistingFiles">覆盖同名输出文件</system:String>
+    <system:String x:Key="OverwriteExistingFilesHint">关闭时保留已有文件，新结果自动追加编号。</system:String>
 </ResourceDictionary>

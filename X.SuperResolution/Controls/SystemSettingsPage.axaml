@@ -82,6 +82,19 @@
                                                        FontSize="12" />
                                         </StackPanel>
                                     </Grid>
+                                    <Border Classes="GroupDivider" />
+                                    <Grid ColumnDefinitions="*,310" ColumnSpacing="20" Margin="0,9">
+                                        <StackPanel VerticalAlignment="Center" Spacing="3">
+                                            <TextBlock Text="{DynamicResource OverwriteExistingFiles}"
+                                                       FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock Classes="Muted" FontSize="12" TextWrapping="Wrap"
+                                                       Text="{DynamicResource OverwriteExistingFilesHint}" />
+                                        </StackPanel>
+                                        <ToggleSwitch Grid.Column="1" Classes="CompactSwitch"
+                                                      HorizontalAlignment="Left" OnContent="" OffContent=""
+                                                      IsChecked="{Binding OverwriteExistingFiles, Mode=TwoWay}"
+                                                      AutomationProperties.Name="{DynamicResource OverwriteExistingFiles}" />
+                                    </Grid>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

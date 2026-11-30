@@ -45,6 +45,7 @@ public partial class MainWindowViewModel : ViewModelBase
         public string OutputFormat { get; init; }
         public string OutputDirectory { get; set; }
         public string OutputSuffix { get; init; }
+        public bool OverwriteExistingFiles { get; init; }
         public int MaxConcurrentTasks { get; init; }
         public string GpuId { get; init; }
         public int TtaMode { get; init; }
@@ -59,6 +60,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public MainWindowViewModel(SettingsService settings_service)
     {
         _settingsService = settings_service;
+        TaskList.CollectionChanged += OnQueueCollectionChanged;
         LoadPreferences(_settingsService.Current);
         _processing_timer = new DispatcherTimer
         {
@@ -295,12 +297,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool CanStartTask
     {
-        get { return !IsProcessing && TaskList.Any(task => !IsTaskCompleted(task)); }
+        get { return !IsProcessing && TaskList.Any(task => task.IsSelected && !task.IsCompleted); }
     }
 
-    public bool CanCancelTask => IsProcessing && !_stop_requested && _current_task_cts != null;
+    public bool CanCancelTask => IsProcessing && !_stop_requested && TaskList.Any(task => task.IsSelected && CanStopItem(task));
 
-    public bool CanClearTask => !IsProcessing && TaskList.Count > 0;
+    public bool CanClearTask => !IsProcessing && AllTasksSelected;
 
     /// <summary>
     /// 切换引擎
@@ -409,6 +411,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
             if (imported.Tasks.Count > 0)
             {
+                _batchOutputFiles?.ProtectInputs(imported.Tasks);
                 // Publish once instead of Add/Clear/Add notifications for every row.
                 // OrderBy is stable and preserves the existing task objects/states.
                 TaskList = new ObservableCollection<TaskItem>(
@@ -416,7 +419,6 @@ public partial class MainWindowViewModel : ViewModelBase
                 AppendLog(Text("LogFilesAdded", imported.Tasks.Count));
             }
 
-            NotifyTaskControlStateChanged();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -532,7 +534,6 @@ public partial class MainWindowViewModel : ViewModelBase
         TaskList.Clear();
         ResetBatchTiming();
         AppendLog(Text("QueueCleared"));
-        NotifyTaskControlStateChanged();
     }
 
     /// <summary>
@@ -557,15 +558,16 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        if (_active_tasks.Contains(task))
+        if (_active_tasks.ContainsKey(task))
         {
             AppendLog(Text("QueueCannotRemove", task.Name));
             return;
         }
 
-        TaskList.Remove(task);
-        AppendLog(Text("QueueRemoved", task.Name));
-        NotifyTaskControlStateChanged();
+        if (TaskList.Remove(task))
+        {
+            AppendLog(Text("QueueRemoved", task.Name));
+        }
     }
 
     private ProcessingSettings CreateProcessingSettings()
@@ -585,6 +587,7 @@ public partial class MainWindowViewModel : ViewModelBase
             TileSize = GetCurrentValue(option.tile_sizes, CurrentSelectedTileSizeIndex, "0"),
             OutputFormat = OutputFormat,
             OutputSuffix = OutputSuffix,
+            OverwriteExistingFiles = OverwriteExistingFiles,
             MaxConcurrentTasks = Math.Clamp(MaxConcurrentTasks, 1, 4),
             OutputDirectory = OutputDirectory,
             GpuId = gpu_id,
@@ -726,7 +729,7 @@ public partial class MainWindowViewModel : ViewModelBase
             BatchElapsedText = FormatElapsed(end_time - _batch_start_time.Value);
         }
 
-        foreach (var task in _active_tasks)
+        foreach (var task in _active_tasks.Keys)
         {
             task.UpdateElapsed(now);
         }
@@ -792,12 +795,10 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(HasTasks));
         OnPropertyChanged(nameof(IsQueueEmpty));
-        OnPropertyChanged(nameof(CanStartTask));
-        OnPropertyChanged(nameof(CanCancelTask));
-        OnPropertyChanged(nameof(CanClearTask));
-        StartTaskCommand.NotifyCanExecuteChanged();
-        CancelTaskCommand.NotifyCanExecuteChanged();
-        ClearTaskCommand.NotifyCanExecuteChanged();
+        RestartTaskCommand.NotifyCanExecuteChanged();
+        SelectAllTasksCommand.NotifyCanExecuteChanged();
+        InvertTaskSelectionCommand.NotifyCanExecuteChanged();
+        NotifyTaskSelectionChanged();
     }
 
     private static string GetCurrentValue(Dictionary<int, string> dict, int index, string fallback = "")

@@ -42,6 +42,9 @@ public partial class MainWindowViewModel
     private string outputSuffix;
 
     [ObservableProperty]
+    private bool overwriteExistingFiles;
+
+    [ObservableProperty]
     private int maxConcurrentTasks;
 
     [ObservableProperty]
@@ -69,6 +72,7 @@ public partial class MainWindowViewModel
             : settings.OutputDirectory;
         OutputFormat = OutputFormats.Contains(settings.OutputFormat) ? settings.OutputFormat : "png";
         OutputSuffix = AppSettings.IsValidOutputSuffix(settings.OutputSuffix) ? settings.OutputSuffix : "_out";
+        OverwriteExistingFiles = settings.OverwriteExistingFiles;
         MaxConcurrentTasks = Math.Clamp(settings.MaxConcurrentTasks, 1, 4);
         MinimizeToTrayOnClose = settings.MinimizeToTrayOnClose;
         ThreadCount = ThreadOptions.Contains(settings.ThreadCount) ? settings.ThreadCount : ThreadOptions[0];
@@ -188,6 +192,11 @@ public partial class MainWindowViewModel
         {
             SavePreferences(_settingsService.Current with { MaxConcurrentTasks = value });
         }
+    }
+
+    partial void OnOverwriteExistingFilesChanged(bool value)
+    {
+        SavePreferences(_settingsService.Current with { OverwriteExistingFiles = value });
     }
 
     partial void OnMinimizeToTrayOnCloseChanged(bool value)

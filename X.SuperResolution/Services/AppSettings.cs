@@ -10,6 +10,7 @@ public sealed record AppSettings
     public string OutputDirectory { get; set; } = Path.Combine(AppContext.BaseDirectory, "output");
     public string OutputFormat { get; set; } = "png";
     public string OutputSuffix { get; set; } = "_out";
+    public bool OverwriteExistingFiles { get; set; }
     private string _defaultEngine;
 
     public string DefaultEngine

@@ -2,28 +2,42 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:X.SuperResolution.ViewModels"
              xmlns:model="using:X.SuperResolution.Model"
+             xmlns:controls="using:X.SuperResolution.Controls"
+             xmlns:converters="using:Avalonia.Data.Converters"
              x:Class="X.SuperResolution.Controls.TaskWorkspace"
              x:DataType="vm:MainWindowViewModel">
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+A" Command="{Binding SelectAllTasksCommand}" />
+    </UserControl.KeyBindings>
     <UserControl.Styles>
-        <Style Selector="ListBox.TaskQueue">
-            <Setter Property="Background" Value="Transparent" />
+        <Style Selector="Button">
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="0" />
         </Style>
-        <Style Selector="ListBox.TaskQueue ListBoxItem">
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="Margin" Value="0" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <ContentPresenter Content="{TemplateBinding Content}"
-                                      ContentTemplate="{TemplateBinding ContentTemplate}"
-                                      HorizontalContentAlignment="Stretch" />
-                </ControlTemplate>
-            </Setter>
+        <Style Selector="Button.QueueAction">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="4,3" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
         </Style>
-        <Style Selector="ListBox.TaskQueue ListBoxItem:focus-visible Border.TaskItem">
-            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        <Style Selector="Button.InvertAction">
+            <Setter Property="Background" Value="{DynamicResource ClearActionSurfaceBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="Button.InvertAction:pointerover">
+            <Setter Property="Background" Value="{DynamicResource ClearActionHoverBrush}" />
+        </Style>
+        <Style Selector="Button.InvertAction:pressed">
+            <Setter Property="Background" Value="{DynamicResource ClearActionPressedBrush}" />
+        </Style>
+        <Style Selector="Button:disabled">
+            <Setter Property="Background" Value="{DynamicResource PrimaryDisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}" />
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Border.TaskItem.Selected">
+            <Setter Property="Background" Value="{DynamicResource SelectionSurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBorderBrush}" />
         </Style>
     </UserControl.Styles>
     <Border Classes="Card">
@@ -31,22 +45,22 @@
             <Border Grid.Row="0" Padding="20"
                     BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="0,0,0,1">
-                <Grid RowDefinitions="Auto,Auto" RowSpacing="12">
+                <StackPanel Spacing="12">
                     <StackPanel Spacing="6">
                         <TextBlock Classes="SectionTitle" Text="{DynamicResource ImageWorkspace}" />
                         <TextBlock Classes="Muted" FontSize="12"
                                    Text="{DynamicResource StudioDescription}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                             <TextBlock Text="{DynamicResource FileList}" FontSize="12" VerticalAlignment="Center" />
-                            <Border Padding="7,3" MinWidth="28" CornerRadius="5"
+                            <Border Padding="7,3" MinWidth="28" CornerRadius="5" ToolTip.Tip="{DynamicResource TaskSelectionCountHint}"
                                     Background="{DynamicResource ElevatedSurfaceBrush}">
-                                <TextBlock Text="{Binding TaskList.Count}" Classes="Data Muted"
+                                <TextBlock Text="{Binding TaskSelectionCount}" Classes="Data Muted"
                                            FontSize="10" HorizontalAlignment="Center" />
                             </Border>
                         </StackPanel>
-                        <Button Grid.Column="1" Classes="SecondaryAction HeaderAction"
+                        <Button Grid.Column="1" Classes="PrimaryAction HeaderAction"
                                 Command="{Binding SelectFileCommand}"
                                 AutomationProperties.Name="{DynamicResource OpenFile}">
                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -55,7 +69,20 @@
                             </StackPanel>
                         </Button>
                     </Grid>
-                </Grid>
+                    <Grid ColumnDefinitions="Auto,*,*,*" ColumnSpacing="8" IsVisible="{Binding HasTasks}">
+                        <CheckBox IsChecked="{Binding AllTasksSelected, Mode=TwoWay}" Cursor="Hand" FontSize="12"
+                                  VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource SelectAllTasks}"
+                                  ToolTip.Tip="{DynamicResource SelectAllTasksHint}">
+                            <TextBlock Text="{DynamicResource SelectAllTasks}" Cursor="Hand" VerticalAlignment="Center" />
+                        </CheckBox>
+                        <Button Grid.Column="1" Classes="SecondaryAction InvertAction QueueAction" Content="{DynamicResource InvertTaskSelection}"
+                                Command="{Binding InvertTaskSelectionCommand}" />
+                        <Button Grid.Column="2" Classes="DangerAction QueueAction" Content="{DynamicResource RemoveSelectedTasks}"
+                                Command="{Binding RemoveSelectedTasksCommand}" />
+                        <Button Grid.Column="3" Classes="PrimaryAction QueueAction" Content="{DynamicResource RestartSelectedTasks}"
+                                Command="{Binding RestartSelectedTasksCommand}" />
+                    </Grid>
+                </StackPanel>
             </Border>
 
             <Grid Grid.Row="1">
@@ -81,50 +108,79 @@
                             HorizontalAlignment="Center" />
                 </StackPanel>
 
-                <!-- The list owns its scroll viewport so only visible task rows are realized. -->
-                <ListBox Classes="TaskQueue" Margin="20,16" ItemsSource="{Binding TaskList}"
-                         IsVisible="{Binding HasTasks}"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         AutomationProperties.Name="{DynamicResource FileList}">
-                    <ListBox.ItemsPanel>
+                <ItemsControl Margin="20,16" ItemsSource="{Binding TaskList}" IsVisible="{Binding HasTasks}"
+                              AutomationProperties.Name="{DynamicResource FileList}">
+                    <ItemsControl.Template>
+                        <ControlTemplate>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ItemsControl.Template>
+                    <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <VirtualizingStackPanel />
                         </ItemsPanelTemplate>
-                    </ListBox.ItemsPanel>
-                    <ListBox.ItemTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="model:TaskItem">
-                            <Border Classes="TaskItem" Padding="12" Margin="0,0,0,8">
-                                <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,36" RowSpacing="8"
-                                      ColumnSpacing="8">
-                                    <StackPanel Grid.Row="0" Spacing="4" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium"
-                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
-                                        <TextBlock Text="{Binding Path}" Classes="Tertiary" FontSize="10"
-                                                   TextTrimming="PrefixCharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                            <Border Classes="TaskItem" Classes.Selected="{Binding IsSelected}" Padding="10" Margin="0,0,0,8">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" Padding="0" Cursor="Hand"
+                                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                              AutomationProperties.Name="{Binding Name}">
+                                        <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="7" Margin="7,0,0,0">
+                                            <Grid ColumnDefinitions="32,*" ColumnSpacing="8">
+                                                <Border Width="32" Height="32" CornerRadius="4" ClipToBounds="True"
+                                                        Background="{DynamicResource ElevatedSurfaceBrush}">
+                                                    <Panel>
+                                                        <controls:TaskThumbnail x:Name="Preview" FilePath="{Binding Path}"
+                                                                                Width="32" Height="32" Stretch="UniformToFill" />
+                                                        <PathIcon Width="15" Height="15" Foreground="{DynamicResource TextTertiaryBrush}"
+                                                                  IsVisible="{Binding Source, ElementName=Preview, Converter={x:Static converters:ObjectConverters.IsNull}}"
+                                                                  Data="M3,3H21V21H3ZM5,5V15L9,11L14,16L17,13L19,15V5Z" />
+                                                    </Panel>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" TextWrapping="NoWrap"
+                                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                                    <TextBlock Text="{Binding Path}" Classes="Tertiary" FontSize="10" TextWrapping="NoWrap"
+                                                               TextTrimming="PrefixCharacterEllipsis" ToolTip.Tip="{Binding Path}" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <ProgressBar Grid.Row="1" Classes="TaskProgress" Minimum="0" Maximum="100"
+                                                         Value="{Binding Progress}" />
+                                            <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                                                <TextBlock Text="{Binding Status}" Classes="Muted" FontSize="11" TextWrapping="NoWrap"
+                                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding ElapsedText}" Classes="Data Tertiary"
+                                                           FontSize="10" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Progress, StringFormat='{}{0}%'}"
+                                                           Classes="Data" FontSize="10" MinWidth="36" TextAlignment="Right"
+                                                           Foreground="{DynamicResource AccentTextBrush}" />
+                                            </Grid>
+                                        </Grid>
+                                    </CheckBox>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Top">
+                                        <Button Classes="PrimaryAction IconAction" IsVisible="{Binding IsCompleted}"
+                                                Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).RestartTaskCommand}"
+                                                CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{DynamicResource RestartSingleTask}"
+                                                ToolTip.Tip="{DynamicResource RestartSingleTask}">
+                                            <PathIcon Width="15" Height="15" Foreground="{Binding $parent[Button].Foreground}"
+                                                      Data="M17.65,6.35A7.95,7.95 0 0 0 12,4A8,8 0 1 0 19.93,13H17.91A6,6 0 1 1 12,6C13.66,6 15.14,6.69 16.22,7.78L13,11H20V4Z" />
+                                        </Button>
+                                        <Button Classes="DangerAction IconAction" Content="×" FontSize="16"
+                                                Command="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).RemoveTaskCommand}"
+                                                CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{DynamicResource RemoveTask}"
+                                                ToolTip.Tip="{DynamicResource RemoveTask}" />
                                     </StackPanel>
-                                    <Button Grid.Column="1" Classes="IconAction" Content="×" FontSize="16"
-                                            Command="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).RemoveTaskCommand}"
-                                            CommandParameter="{Binding}"
-                                            AutomationProperties.Name="{DynamicResource RemoveTask}"
-                                            ToolTip.Tip="{DynamicResource RemoveTask}" VerticalAlignment="Center" />
-                                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Classes="TaskProgress"
-                                                 Minimum="0" Maximum="100" Value="{Binding Progress}" />
-                                    <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto,Auto"
-                                          ColumnSpacing="12">
-                                        <TextBlock Text="{Binding Status}" Classes="Muted" FontSize="11"
-                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}" />
-                                        <TextBlock Grid.Column="1" Text="{Binding ElapsedText}" Classes="Data Tertiary"
-                                                   FontSize="10" />
-                                        <TextBlock Grid.Column="2" Text="{Binding Progress, StringFormat='{}{0}%'}"
-                                                   Classes="Data" FontSize="10" MinWidth="36" TextAlignment="Right"
-                                                   Foreground="{DynamicResource AccentTextBrush}" />
-                                    </Grid>
                                 </Grid>
                             </Border>
                         </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </Grid>
 
             <Border Grid.Row="2" Padding="20,16" BorderBrush="{DynamicResource BorderBrush}"
@@ -132,16 +188,15 @@
                 <StackPanel Spacing="12">
                     <TextBlock Text="{DynamicResource SupportedFiles}" Classes="Tertiary" FontSize="10"
                                TextWrapping="Wrap" />
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                        <Button Grid.Column="0" Classes="ClearAction ActionButton" Padding="8,10" FontSize="12"
-                                HorizontalAlignment="Stretch" Content="{DynamicResource ClearTask}"
-                                Command="{Binding ClearTaskCommand}" />
-                        <Button Grid.Column="1" Classes="DangerAction ActionButton" Padding="8,10" FontSize="12"
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Grid.Column="0" Classes="DangerAction ActionButton" Padding="8,10" FontSize="12"
                                 HorizontalAlignment="Stretch" Content="{DynamicResource StopTask}"
+                                ToolTip.Tip="{DynamicResource StopSelectedTasksHint}"
                                 Command="{Binding CancelTaskCommand}" />
-                        <Button Grid.Column="2" Classes="PrimaryAction ActionButton" Padding="8,10" FontSize="12"
+                        <Button Grid.Column="1" Classes="PrimaryAction ActionButton" Padding="8,10" FontSize="12"
                                 HorizontalAlignment="Stretch"
                                 AutomationProperties.Name="{DynamicResource StartTask}"
+                                ToolTip.Tip="{DynamicResource StartSelectedTasksHint}"
                                 Command="{Binding StartTaskCommand}">
                             <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
                                 <PathIcon Width="12" Height="12" VerticalAlignment="Center"

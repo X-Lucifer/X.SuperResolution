@@ -23,6 +23,9 @@ public partial class TaskItem : ObservableObject
     /// </summary>
     public long FileSize { get; set; }
 
+    [ObservableProperty]
+    private bool isSelected;
+
     /// <summary>
     /// 文件路径
     /// </summary>
@@ -40,11 +43,14 @@ public partial class TaskItem : ObservableObject
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Status))]
+    [NotifyPropertyChangedFor(nameof(IsCompleted))]
     private string statusKey = "QueueWaiting";
 
     public string Status => LocalizationService.Text(StatusKey);
+    public bool IsCompleted => StatusKey == "QueueCompleted";
 
     internal string CompletedOutputPath { get; set; }
+    internal string CompletedOutputBasePath { get; set; }
 
     internal void RefreshStatus()
     {
