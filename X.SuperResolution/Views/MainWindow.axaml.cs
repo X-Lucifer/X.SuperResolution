@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using X.SuperResolution.Services;
@@ -167,6 +168,42 @@ public partial class MainWindow : Window
             ThemeToggle.SetValue(AutomationProperties.NameProperty, label?.ToString());
             ToolTip.SetTip(ThemeToggle, label);
         }
+    }
+
+    private void Files_OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        var canCopy = (e.DragEffects & DragDropEffects.Copy) != 0;
+        e.DragEffects = canCopy && _viewModel != null && GetDroppedImages(e.DataTransfer).Any()
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+    }
+
+    private async void Files_OnDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        var canCopy = (e.DragEffects & DragDropEffects.Copy) != 0;
+        e.DragEffects = DragDropEffects.None;
+        if (!canCopy || _viewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        var files = GetDroppedImages(e.DataTransfer).ToArray();
+        if (files.Length == 0)
+        {
+            return;
+        }
+
+        e.DragEffects = DragDropEffects.Copy;
+        await viewModel.ImportFilesAsync(files);
+    }
+
+    private static IEnumerable<IStorageFile> GetDroppedImages(IDataTransfer data)
+    {
+        return (data.TryGetFiles() ?? [])
+            .OfType<IStorageFile>()
+            .Where(file => file.TryGetLocalPath() is { } path && MainWindowViewModel.IsSupportedImagePath(path));
     }
 
     private void TitleBar_OnPointerPressed(object sender, PointerPressedEventArgs e)

@@ -133,7 +133,7 @@
     <system:String x:Key="StudioDescription">批量放大、降噪并恢复自然细节</system:String>
     <system:String x:Key="EmptyTitle">让每一张图片都更清晰</system:String>
     <system:String x:Key="OpenOutputDirectory">打开输出目录</system:String>
-    <system:String x:Key="EmptyDescription">选择本地图片后,可在右侧调整设置</system:String>
+    <system:String x:Key="EmptyDescription">拖放或选择本地图片，然后在右侧调整设置</system:String>
     <system:String x:Key="SupportedFiles">支持 PNG、JPG、JPEG、WEBP · 单张最大 50 MB</system:String>
     <system:String x:Key="CurrentPlan">当前方案</system:String>
     <system:String x:Key="AdvancedHint">分块大小与 TTA</system:String>

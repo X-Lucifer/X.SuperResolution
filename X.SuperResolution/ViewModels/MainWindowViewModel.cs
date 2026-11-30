@@ -71,6 +71,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private static readonly string[] WaifuUpscaleFactors = ["2", "4", "8", "16", "32"];
     private static readonly string[] FixedFourTimes = ["4"];
+    private static readonly string[] JpegExtensions = [".jpg", ".jpeg"];
+    private const string PngExtension = ".png";
+    private const string WebpExtension = ".webp";
+    private static readonly string[] ImageExtensions = [.. JpegExtensions, PngExtension, WebpExtension];
 
     /// <summary>
     /// 引擎选项
@@ -357,19 +361,43 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task SelectFile(CancellationToken token)
     {
+        IReadOnlyCollection<IStorageFile> files;
         try
         {
-            var files = await OpenFilePickerAsync();
-            if (files is not { Count: > 0 })
-            {
-                return;
-            }
+            files = await OpenFilePickerAsync();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            AppendLog(Text("LogPickFailed", ex.Message));
+            return;
+        }
 
+        await ImportFilesAsync(files, token);
+    }
+
+    internal static bool IsSupportedImagePath(string path)
+    {
+        return ImageExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+    }
+
+    internal async Task ImportFilesAsync(IReadOnlyCollection<IStorageFile> files, CancellationToken token = default)
+    {
+        if (files.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
             // Storage-provider objects are read on the UI thread; disk metadata can
             // be slow (particularly on network drives), so inspect it in the worker.
             var selected_files = files.Select(item => (
                 Name: item.Name,
-                Path: item.Path.IsFile ? item.Path.LocalPath : item.Path.AbsolutePath)).ToArray();
+                Path: item.TryGetLocalPath() ?? item.Path.AbsolutePath)).ToArray();
             var imported = await Task.Run(() =>
             {
                 const long maxFileSize = 50L * 1024 * 1024;
@@ -418,7 +446,6 @@ public partial class MainWindowViewModel : ViewModelBase
                     TaskList.Concat(imported.Tasks).OrderBy(task => task.FileSize));
                 AppendLog(Text("LogFilesAdded", imported.Tasks.Count));
             }
-
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -836,13 +863,18 @@ public partial class MainWindowViewModel : ViewModelBase
             AllowMultiple = true,
             FileTypeFilter =
             [
-                new FilePickerFileType(Text("ImageFiles")) { Patterns = ["*.jpg", "*.jpeg", "*.png", "*.webp"] },
-                new FilePickerFileType(".jpg") { Patterns = ["*.jpg", "*.jpeg"] },
-                new FilePickerFileType(".png") { Patterns = ["*.png"] },
-                new FilePickerFileType(".webp") { Patterns = ["*.webp"] }
+                CreateImageFileType(Text("ImageFiles"), ImageExtensions),
+                CreateImageFileType(".jpg", JpegExtensions),
+                CreateImageFileType(PngExtension, [PngExtension]),
+                CreateImageFileType(WebpExtension, [WebpExtension])
             ]
         });
         return files.Count > 0 ? files : [];
+    }
+
+    private static FilePickerFileType CreateImageFileType(string name, string[] extensions)
+    {
+        return new FilePickerFileType(name) { Patterns = extensions.Select(extension => "*" + extension).ToArray() };
     }
 
     private static async Task<IReadOnlyCollection<IStorageFolder>> OpenFolderPickerAsync(string suggested_path)

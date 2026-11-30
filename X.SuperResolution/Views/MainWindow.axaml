@@ -11,6 +11,10 @@
         WindowStartupLocation="CenterScreen"
         WindowDecorations="None"
         Win32Properties.WindowCornerPreference="Round"
+        DragDrop.AllowDrop="True"
+        DragDrop.DragEnter="Files_OnDragOver"
+        DragDrop.DragOver="Files_OnDragOver"
+        DragDrop.Drop="Files_OnDrop"
         CanResize="True" UseLayoutRounding="True"
         Background="{DynamicResource AppBackgroundBrush}">
     <Border x:Name="WindowFrame" BorderBrush="{DynamicResource BorderBrush}"

@@ -133,7 +133,7 @@
     <system:String x:Key="StudioDescription">Upscale, denoise and restore natural detail in batches</system:String>
     <system:String x:Key="EmptyTitle">Bring every image into focus</system:String>
     <system:String x:Key="OpenOutputDirectory">Open output folder</system:String>
-    <system:String x:Key="EmptyDescription">Choose local images, then adjust the enhancement settings on the right</system:String>
+    <system:String x:Key="EmptyDescription">Drop or choose local images, then adjust the enhancement settings on the right</system:String>
     <system:String x:Key="SupportedFiles">PNG, JPG, JPEG, WEBP · Up to 50 MB each</system:String>
     <system:String x:Key="CurrentPlan">Current recipe</system:String>
     <system:String x:Key="AdvancedHint">Tile size and TTA</system:String>
